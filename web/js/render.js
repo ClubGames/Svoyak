@@ -19,9 +19,10 @@ export function renderBoard(state, opts) {
   title.textContent = state.roundTitle || `Раунд ${state.round + 1}`;
   wrap.appendChild(title);
 
+  // Внешний контейнер — обычный вертикальный поток строк; каждая строка
+  // (заголовки тем и ряды номиналов) сама раскладывается на cols колонок.
   const grid = document.createElement("div");
   grid.className = "board-grid";
-  grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
 
   // Заголовки тем
   const headRow = document.createElement("div");

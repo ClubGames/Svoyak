@@ -155,13 +155,16 @@ input:focus, select:focus { border-color: var(--gold); }
 .board-wrap { position: relative; z-index: 1; }
 
 .board-grid {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
+  width: 100%;
 }
 
 .board-row {
   display: grid;
   gap: 10px;
+  align-items: stretch;
 }
 
 .cat-head {
