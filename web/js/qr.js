@@ -21,4 +21,4 @@ export function makeQR(text, cellSize = 4, margin = 8) {
   }
 }
 
-window.__makeQR = makeQR;
+if (typeof window !== "undefined") window.__makeQR = makeQR;

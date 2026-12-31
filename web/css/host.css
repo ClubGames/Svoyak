@@ -194,3 +194,74 @@ body.host { padding: 0; }
 .result-row .medal { font-size: 1.6rem; width: 2rem; text-align: center; }
 .result-row .nm { flex: 1; font-weight: 700; }
 .result-row .sc { font-family: "Russo One", sans-serif; color: var(--gold); font-size: 1.3rem; }
+
+/* ---------- пульт ведущего на телефоне ---------- */
+@media (max-width: 900px) {
+  body.host { padding: 0; }
+  .host-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto;
+    gap: 10px;
+    padding: 10px;
+  }
+  .host-top {
+    gap: 8px;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: rgba(6, 13, 28, .92);
+    padding: 8px 4px;
+    border-radius: 12px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .host-top .logo { font-size: 1.05rem; }
+  .host-top .spacer { display: none; }
+  .host-top .pill { font-size: .8rem; padding: 4px 9px; }
+  .host-top button { font-size: .78rem; padding: 7px 10px; white-space: nowrap; }
+
+  .host-main, .host-side { min-width: 0; }
+  .panel { padding: 12px; }
+
+  .lobby { grid-template-columns: 1fr; }
+  .player-edit input { font-size: 1rem; padding: 12px; }
+
+  /* сетка раунда на телефоне: компактнее, но читаемо */
+  .board-grid, .board-row { gap: 5px; }
+  .cell { min-height: 46px; border-radius: 10px; font-size: 1rem; }
+  .cat-head { min-height: 52px; font-size: .68rem; padding: 6px 4px; border-radius: 10px; }
+  .round-title { font-size: 1.05rem; margin-bottom: 8px; }
+
+  .question-text { font-size: 1.15rem; }
+  .answer-box { font-size: 1.1rem; }
+
+  .players { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+  .player-card { padding: 8px 10px; }
+  .player-card .pname { font-size: .9rem; }
+  .player-card .pscore { font-size: 1.25rem; }
+
+  /* на телефоне сайд с кнопками управления показываем ПЕРВЫМ (важнее табло) */
+  .host-side { order: 1; }
+  .host-main { order: 2; }
+  .host-shell > .host-top { order: 0; }
+
+  /* в лобби наоборот: сначала ссылки/QR, потом список игроков */
+  .host-shell.lobby-mode .host-main { order: 1; }
+  .host-shell.lobby-mode .host-side { order: 2; }
+
+  button { padding: 12px 14px; font-size: .98rem; }
+  button.small { padding: 9px 12px; font-size: .85rem; }
+
+  .stake-row { flex-wrap: wrap; }
+  .stake-row input { width: 100%; order: 3; }
+
+  .qr-box img { width: 120px; height: 120px; }
+  .link-text { font-size: .82rem; }
+}
+
+@media (max-width: 480px) {
+  .host-top .logo { font-size: .95rem; }
+  .cat-head { font-size: .6rem; }
+  .cell { min-height: 40px; font-size: .92rem; }
+  .host-shell { padding: 8px; }
+}

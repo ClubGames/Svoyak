@@ -44,6 +44,12 @@
   <script>
     const params = new URLSearchParams(location.search);
     const room = (params.get("room") || "").toUpperCase();
+    // Открыли на телефоне без параметров? Сразу показываем пульт ведущего — так проще всего
+    // управлять игрой с телефона (на компьютере ничего не меняется).
+    const isPhone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+    if (isPhone && !room && !params.get("stay")) {
+      location.replace("/host");
+    }
     if (room) document.getElementById("roomInput").value = room;
     if (params.get("name")) document.getElementById("nameInput").value = params.get("name");
     const go = (path) => location.href = path + (room ? "?room=" + encodeURIComponent(room) : "");

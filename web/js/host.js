@@ -2,6 +2,7 @@
 import { $, esc, fmtScore, fmtTime, toast } from "./shared.js";
 import { renderBoard, renderPlayers, renderQuestion, renderFinal, renderResults, renderTiebreak } from "./render.js";
 import { Net } from "./net.js";
+import { makeQR } from "./qr.js";
 
 const params = new URLSearchParams(location.search);
 const ROOM = (params.get("room") || "MAIN").toUpperCase();
@@ -103,12 +104,20 @@ function render() {
   els.side.innerHTML = "";
 
   if (state.phase === "lobby") {
+    document.querySelector(".host-shell")?.classList.add("lobby-mode");
     els.main.appendChild(renderLobbyMain());
     els.side.appendChild(renderLobbySide());
+    // Панель уже в DOM — можно наполнять диагностику сети.
+    if (!netDiagHtml) refreshNetDiag(false);
+    else {
+      const d = document.getElementById("netDiag");
+      if (d) d.innerHTML = netDiagHtml;
+    }
     return;
   }
 
   if (state.phase === "board") {
+    document.querySelector(".host-shell")?.classList.remove("lobby-mode");
     els.main.appendChild(renderBoardMain());
     els.side.appendChild(renderSidePlayers());
     els.side.appendChild(renderBoardSide());
@@ -212,7 +221,7 @@ function renderLobbySide() {
   const img = document.createElement("img");
   img.alt = "QR-код";
   img.id = "tvQr";
-  img.src = (window.__makeQR ? window.__makeQR : (t) => `/qr?text=${encodeURIComponent(t)}`)(url);
+  img.src = makeQR(url);
   const qrText = document.createElement("div");
   qrText.className = "hint";
   qrText.textContent = "Наведите камеру телефона или отсканируйте на ТВ-браузере.";
@@ -248,7 +257,7 @@ function renderLobbySide() {
   pqr.style.marginTop = "10px";
   const pimg = document.createElement("img");
   pimg.alt = "QR-код для игроков";
-  pimg.src = (window.__makeQR ? window.__makeQR : (t) => `/qr?text=${encodeURIComponent(t)}`)(`${pub}/?room=${ROOM}`);
+  pimg.src = makeQR(`${pub}/?room=${ROOM}`);
   const pq = document.createElement("div");
   pq.className = "hint";
   pq.textContent = "Кнопка «Отвечаю!» и живой счёт на телефоне.";
@@ -257,14 +266,106 @@ function renderLobbySide() {
   phones.appendChild(pqr);
   box.appendChild(phones);
 
-  const netInfo = panel("Подключение");
+  // Пульт ведущего на телефоне: тот же /host, но по сетевому адресу.
+  const phoneHost = panel("Пульт ведущего на телефоне");
+  const phInt = document.createElement("div");
+  phInt.className = "hint";
+  const hostLan = (state && state.publicUrl ? String(state.publicUrl).replace(/\/$/, "") : location.origin.replace(/\/$/, "")) + `/host?room=${ROOM}`;
+  phInt.innerHTML = `Откройте на телефоне в той же Wi-Fi сети — управлять игрой можно прямо с него:<div class="link-text">${esc(hostLan)}</div>`;
+  phoneHost.appendChild(phInt);
+  const phQr = document.createElement("div");
+  phQr.className = "qr-box";
+  phQr.style.marginTop = "10px";
+  const phImg = document.createElement("img");
+  phImg.alt = "QR-код для пульта на телефоне";
+  phImg.id = "hostPhoneQr";
+  phImg.src = makeQR(hostLan);
+  const phTxt = document.createElement("div");
+  phTxt.className = "hint";
+  phTxt.textContent = "Наведите камеру телефона на QR-код.";
+  phQr.appendChild(phImg);
+  phQr.appendChild(phTxt);
+  phoneHost.appendChild(phQr);
+  const phBtns = document.createElement("div");
+  phBtns.className = "row wrap";
+  phBtns.style.marginTop = "10px";
+  phBtns.appendChild(
+    btn("Скопировать ссылку", "ghost small", async () => {
+      try {
+        await navigator.clipboard.writeText(hostLan);
+        toast("Ссылка на пульт скопирована");
+      } catch {
+        prompt("Скопируйте ссылку:", hostLan);
+      }
+    }),
+  );
+  phoneHost.appendChild(phBtns);
+  box.appendChild(phoneHost);
+
+  // Диагностика: показывает сетевые адреса и проверяет, что телефон сможет подключиться.
+  const netInfo = panel("Подключение и диагностика");
   const ni = document.createElement("div");
   ni.className = "hint";
-  ni.textContent = "Ведущий и телевизор — это один и тот же сервер. Всё работает без интернета, по локальной сети.";
+  ni.id = "netDiag";
+  ni.textContent = "Проверяю сеть…";
   netInfo.appendChild(ni);
+  const niBtns = document.createElement("div");
+  niBtns.className = "row wrap";
+  niBtns.style.marginTop = "10px";
+  niBtns.appendChild(btn("Проверить подключение", "ghost small", () => refreshNetDiag(true)));
+  netInfo.appendChild(niBtns);
   box.appendChild(netInfo);
 
   return box;
+}
+
+// ---------- диагностика сети ----------
+let netDiagCache = null;
+let netDiagHtml = "";
+
+async function loadNetDiag(force) {
+  if (netDiagCache && !force) return netDiagCache;
+  try {
+    const res = await fetch("/api/net", { cache: "no-store" });
+    netDiagCache = await res.json();
+  } catch (e) {
+    netDiagCache = { error: String(e?.message || e) };
+  }
+  netDiagHtml = buildNetDiagHtml(netDiagCache);
+  return netDiagCache;
+}
+
+function buildNetDiagHtml(info) {
+  if (info.error) return `<span style="color:#ff8a8a">Не удалось получить диагностику: ${esc(info.error)}</span>`;
+  const port = info.port;
+  const rows = [];
+  rows.push(`Сервер работает на порту <b>${esc(port)}</b>.`);
+  if (info.primary) {
+    rows.push(`Основной адрес для телефона: <b style="color:var(--gold)">http://${esc(info.primary)}:${esc(port)}/host</b>`);
+  }
+  if (info.selfCheck && info.selfCheck.ok) {
+    rows.push(`<span style="color:#4ddc83">✔ Сервер отвечает по сетевому адресу — телефон должен открыть.</span>`);
+  } else if (info.primary) {
+    rows.push(`<span style="color:#ff8a8a">⚠ Сервер не ответил по сетевому адресу (${esc(info.selfCheck?.detail || "нет ответа")}).</span>`);
+  }
+  for (const w of info.warnings || []) rows.push(`<span style="color:#ffb86b">⚠ ${esc(w)}</span>`);
+  const others = (info.addresses || []).filter((a) => a.address !== info.primary);
+  if (others.length) {
+    rows.push(`Другие адреса (если основной не открывается): ` + others.map((a) => `<span class="link-text" style="display:inline">${esc(a.address)}:${esc(port)}</span> <span class="muted">${esc(a.name || "")}${a.kind === "virtual" ? " (виртуальный)" : ""}</span>`).join("<br>"));
+  }
+  rows.push(`<span class="muted">Если телефон пишет «не удаётся открыть сайт»: проверьте, что он в той же Wi-Fi сети, а не в мобильном интернете; на компьютере разрешите доступ в брандмауэре Windows (программа спрашивает при первом запуске — нажмите «Да»); в роутере отключите изоляцию клиентов.</span>`);
+  return rows.join("<br>");
+}
+
+async function refreshNetDiag(forceToast) {
+  const elDiag = document.getElementById("netDiag");
+  if (!elDiag) return;
+  if (!netDiagHtml) elDiag.textContent = "Проверяю сеть…";
+  if (netDiagHtml) elDiag.innerHTML = netDiagHtml;
+  await loadNetDiag(!!forceToast);
+  const el2 = document.getElementById("netDiag");
+  if (el2 && netDiagHtml) el2.innerHTML = netDiagHtml;
+  if (forceToast) toast("Диагностика обновлена");
 }
 
 // ---------- доска ----------

@@ -2,6 +2,7 @@
 import { $, esc, fmtScore, fmtTime, toast } from "./shared.js";
 import { renderBoard, renderPlayers, renderQuestion, renderFinal, renderResults, renderTiebreak } from "./render.js";
 import { Net } from "./net.js";
+import { makeQR } from "./qr.js";
 
 const params = new URLSearchParams(location.search);
 const ROOM = (params.get("room") || "MAIN").toUpperCase();
@@ -29,8 +30,7 @@ function connectBase() {
 }
 
 function qrDataUrl(text) {
-  if (window.__makeQR) return window.__makeQR(text);
-  return `/qr?text=${encodeURIComponent(text)}`;
+  return makeQR(text);
 }
 
 function showQR() {
