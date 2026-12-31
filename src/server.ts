@@ -8,7 +8,7 @@ import { networkInterfaces } from "os";
 import { validatePack, type Pack } from "./pack.ts";
 import { Game } from "./game.ts";
 
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 const DEFAULT_PORT = 8080;
 let listenPort = DEFAULT_PORT;
 const ROOM_CODE_LEN = 4;
