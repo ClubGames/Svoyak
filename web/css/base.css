@@ -9,20 +9,26 @@
 }
 
 :root {
-  --bg: #060d1c;
-  --bg2: #0a1730;
-  --card: #0f2244;
-  --card2: #14294f;
-  --line: #24406e;
+  --bg: #030b1c;
+  --bg2: #071634;
+  --card: #0e2145;
+  --card2: #152b53;
+  --line: #2a4a7d;
   --gold: #ffd35c;
   --gold2: #ffb300;
   --red: #e33b3b;
   --green: #39c46f;
   --blue: #58a6ff;
+  --ice: #9fe0ff;
+  --pine: #1f9c54;
   --text: #eaf2ff;
-  --muted: #8fa6c8;
+  --muted: #93aacd;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   --radius: 16px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
 }
 
 * { box-sizing: border-box; }
@@ -31,39 +37,145 @@ html, body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background: radial-gradient(1200px 700px at 50% -10%, #12305e 0%, var(--bg2) 45%, var(--bg) 100%) fixed;
+  background:
+    radial-gradient(900px 520px at 18% -8%, rgba(63, 145, 255, .30), transparent 70%),
+    radial-gradient(760px 460px at 84% -4%, rgba(45, 200, 130, .22), transparent 72%),
+    radial-gradient(1100px 620px at 50% 108%, rgba(255, 170, 60, .14), transparent 68%),
+    radial-gradient(1200px 700px at 50% -10%, #12305e 0%, var(--bg2) 45%, var(--bg) 100%);
+  background-attachment: fixed;
   color: var(--text);
   font-family: "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body::before {
-  /* снегопад */
+  /* звёздное небо + дальний снегопад */
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    radial-gradient(1.4px 1.4px at 18px 24px, rgba(255,255,255,.9), transparent),
+    radial-gradient(1.2px 1.2px at 96px 66px, rgba(200,225,255,.7), transparent),
+    radial-gradient(1.6px 1.6px at 168px 132px, rgba(255,255,255,.8), transparent),
+    radial-gradient(1.2px 1.2px at 262px 48px, rgba(255,236,190,.75), transparent),
+    radial-gradient(1.4px 1.4px at 340px 176px, rgba(255,255,255,.7), transparent),
+    radial-gradient(1px 1px at 410px 96px, rgba(190,225,255,.7), transparent),
+    radial-gradient(2px 2px at 60px 210px, rgba(255,255,255,.75), transparent),
+    radial-gradient(1.5px 1.5px at 300px 240px, rgba(255,255,255,.65), transparent);
+  background-size: 460px 300px;
+  background-repeat: repeat;
+  opacity: .5;
+  animation: starsTwinkle 7s ease-in-out infinite alternate;
+}
+
+body::after {
+  /* ближний снегопад */
   content: "";
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 1000;
   background-image:
-    radial-gradient(2px 2px at 20px 30px, rgba(255,255,255,.85), transparent),
-    radial-gradient(2px 2px at 120px 80px, rgba(255,255,255,.65), transparent),
-    radial-gradient(1.5px 1.5px at 200px 160px, rgba(255,255,255,.75), transparent),
-    radial-gradient(2px 2px at 320px 60px, rgba(255,255,255,.6), transparent),
-    radial-gradient(1.5px 1.5px at 420px 220px, rgba(255,255,255,.7), transparent);
-  background-size: 480px 300px;
+    radial-gradient(2.4px 2.4px at 22px 34px, rgba(255,255,255,.9), transparent),
+    radial-gradient(2.8px 2.8px at 128px 88px, rgba(255,255,255,.75), transparent),
+    radial-gradient(2px 2px at 214px 164px, rgba(255,255,255,.85), transparent),
+    radial-gradient(2.6px 2.6px at 330px 62px, rgba(255,255,255,.7), transparent),
+    radial-gradient(2px 2px at 430px 228px, rgba(255,255,255,.8), transparent),
+    radial-gradient(3px 3px at 90px 250px, rgba(255,255,255,.65), transparent);
+  background-size: 520px 340px;
   background-repeat: repeat;
-  opacity: .4;
-  animation: snow 36s linear infinite;
+  opacity: .45;
+  animation: snow 26s linear infinite;
+}
+
+@keyframes starsTwinkle {
+  from { opacity: .35; }
+  to { opacity: .65; }
 }
 
 @keyframes snow {
   from { background-position: 0 0; }
-  to { background-position: 0 300px; }
+  to { background-position: 60px 340px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body::before { animation: none; }
+  body::before, body::after { animation: none; }
+}
+
+/* ---------- новогодние декорации (общие для всех экранов) ---------- */
+.xmas-deco {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+
+/* гирлянда-лампочки под верхним краем; два слоя мерцают вразнобой */
+.xmas-deco .garland {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 44px;
+  background-repeat: repeat-x;
+  background-size: 240px 44px;
+  background-position: 0 0;
+  filter: drop-shadow(0 2px 8px rgba(255, 211, 92, .25));
+}
+.xmas-deco .garland::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat-x;
+  background-size: 240px 44px;
+  background-position: 120px 0;
+  animation: garlandTwinkle 2.6s ease-in-out infinite alternate;
+}
+@keyframes garlandTwinkle {
+  from { opacity: .25; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xmas-deco .garland::after { animation: none; opacity: .8; }
+}
+
+/* сугробы внизу */
+.xmas-deco .drift {
+  position: absolute;
+  left: -6%;
+  right: -6%;
+  bottom: -18px;
+  height: 130px;
+  background:
+    radial-gradient(58% 100% at 12% 100%, rgba(255,255,255,.10), transparent 70%),
+    radial-gradient(46% 96% at 46% 100%, rgba(255,255,255,.13), transparent 70%),
+    radial-gradient(52% 100% at 82% 100%, rgba(255,255,255,.09), transparent 70%),
+    radial-gradient(70% 120% at 30% 118%, rgba(143, 214, 255, .10), transparent 70%);
+}
+
+/* мерцающие звёздочки по углам */
+.xmas-deco .star {
+  position: absolute;
+  color: #fff5cc;
+  opacity: .55;
+  text-shadow: 0 0 14px rgba(255, 235, 170, .8);
+  animation: starPulse 3.4s ease-in-out infinite alternate;
+}
+.xmas-deco .star.s1 { top: 14%; left: 4%; font-size: 1.1rem; animation-delay: 0s; }
+.xmas-deco .star.s2 { top: 34%; right: 5%; font-size: .85rem; animation-delay: .8s; }
+.xmas-deco .star.s3 { top: 58%; left: 7%; font-size: .7rem; animation-delay: 1.6s; }
+.xmas-deco .star.s4 { top: 76%; right: 9%; font-size: 1rem; animation-delay: 2.2s; }
+@keyframes starPulse {
+  from { opacity: .2; transform: scale(.9); }
+  to { opacity: .9; transform: scale(1.15); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xmas-deco .star { animation: none; }
 }
 
 h1, h2, h3, .title-font {
@@ -298,4 +410,42 @@ input:focus, select:focus { border-color: var(--gold); }
   border-radius: 999px;
   padding: 2px 8px;
   align-self: flex-start;
+}
+
+/* ---------- отсчёт до Нового года и заголовки главной ---------- */
+.countdown {
+  font-family: "Russo One", sans-serif;
+  font-size: clamp(13px, 1.6vw, 20px);
+  color: var(--ice);
+  letter-spacing: .04em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.gate-title {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: center;
+}
+.gate-title h1 {
+  font-size: clamp(34px, 8vw, 76px);
+  color: var(--gold);
+  text-shadow: 0 0 40px rgba(255, 211, 92, .25);
+}
+.gate-title span {
+  font-size: clamp(28px, 5vw, 60px);
+  animation: treeSway 3.2s ease-in-out infinite alternate;
+}
+@keyframes treeSway {
+  from { transform: rotate(-3deg); }
+  to { transform: rotate(3deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gate-title span, .xmas-title .tree { animation: none; }
+}
+
+/* в горизонтальном положении телефона гирлянда не нужна — место дороже */
+@media (orientation: landscape) and (max-height: 560px) {
+  .xmas-deco .garland { display: none; }
+  .xmas-deco .drift { height: 70px; opacity: .55; }
 }

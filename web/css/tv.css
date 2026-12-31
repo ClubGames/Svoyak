@@ -116,27 +116,6 @@ body.tv {
   font-size: clamp(18px, 2vw, 40px);
   color: var(--muted);
 }
-.tv-lobby .qr-wrap {
-  display: flex;
-  align-items: center;
-  gap: 2vw;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-.tv-lobby .qr-wrap img {
-  width: clamp(160px, 16vw, 320px);
-  height: clamp(160px, 16vw, 320px);
-  background: #fff;
-  border-radius: 18px;
-  padding: 10px;
-  image-rendering: pixelated;
-}
-.tv-lobby .code-big {
-  font-family: "Russo One", sans-serif;
-  font-size: clamp(30px, 3.4vw, 72px);
-  letter-spacing: .16em;
-  color: var(--gold);
-}
 .tv-lobby .addr {
   font-size: clamp(16px, 1.5vw, 32px);
   color: var(--blue);
@@ -199,23 +178,6 @@ body.tv {
 .tv-main .result-row .sc { font-size: clamp(20px, 2.2vw, 48px); }
 .tv-main .result-row .medal { font-size: clamp(24px, 2.6vw, 54px); }
 
-.tv-qr-corner {
-  position: fixed;
-  right: 1.4vw;
-  bottom: 1.4vh;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: rgba(10, 23, 48, .85);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 10px 14px;
-  z-index: 50;
-}
-.tv-qr-corner img { width: 120px; height: 120px; background: #fff; border-radius: 10px; padding: 6px; image-rendering: pixelated; }
-.tv-qr-corner .code-big { font-family: "Russo One", sans-serif; font-size: 34px; letter-spacing: .12em; color: var(--gold); }
-.tv-qr-corner .cap { font-size: 14px; color: var(--muted); }
-
 /* ---- победный экран и конфетти ---- */
 .tv-win .win-name {
   font-family: "Russo One", sans-serif;
@@ -230,4 +192,88 @@ body.tv {
 }
 @media (prefers-reduced-motion: reduce) {
   .tv-win .win-name { animation: none; }
+}
+
+/* ---------- новогодние детали на большом экране ---------- */
+.tv-shell {
+  padding:
+    calc(2.2vh + 40px)
+    calc(2.6vw + var(--safe-right))
+    calc(2.2vh + var(--safe-bottom))
+    calc(2.6vw + var(--safe-left));
+}
+
+.xmas-title {
+  display: flex;
+  align-items: center;
+  gap: 2vw;
+}
+.xmas-title h1 {
+  margin: 0;
+}
+.xmas-title .tree {
+  font-size: clamp(28px, 4vw, 90px);
+  filter: drop-shadow(0 0 24px rgba(125, 255, 156, .35));
+  animation: treeSway 3.2s ease-in-out infinite alternate;
+}
+@keyframes treeSway {
+  from { transform: rotate(-3deg) translateY(0); }
+  to { transform: rotate(3deg) translateY(-4px); }
+}
+
+.room-plate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .4vh;
+  padding: 2vh 3vw;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 211, 92, .35);
+  background: linear-gradient(180deg, rgba(29, 58, 107, .55), rgba(15, 34, 68, .55));
+  box-shadow: 0 0 60px rgba(255, 211, 92, .10) inset;
+}
+.room-plate .code-big {
+  font-family: "Russo One", sans-serif;
+  font-size: clamp(44px, 6vw, 140px);
+  line-height: 1;
+  letter-spacing: .16em;
+  color: var(--gold);
+  text-shadow: 0 0 40px rgba(255, 211, 92, .35);
+}
+.room-plate .sub { font-size: clamp(14px, 1.2vw, 24px); }
+
+/* гирлянда на ТВ ярче и с медленно бегущими огнями */
+body.tv .xmas-deco .garland {
+  height: 54px;
+  background-size: 300px 54px;
+}
+body.tv .xmas-deco .garland::after {
+  background-size: 300px 54px;
+  background-position: 150px 0;
+  animation: garlandTwinkle 2.2s ease-in-out infinite alternate;
+}
+body.tv .xmas-deco .drift { height: 180px; opacity: .9; }
+body.tv .xmas-deco .star { animation-duration: 2.8s; }
+body.tv .xmas-deco .star.s1 { font-size: 2.2rem; }
+body.tv .xmas-deco .star.s2 { font-size: 1.6rem; }
+body.tv .xmas-deco .star.s3 { font-size: 1.3rem; }
+body.tv .xmas-deco .star.s4 { font-size: 2rem; }
+
+/* ---------- ТВ-экран на небольших/вертикальных панелях ---------- */
+@media (max-width: 900px) {
+  .tv-shell { gap: 1.4vh; }
+  .tv-main .cell { min-height: 7vh; font-size: clamp(18px, 3.4vw, 34px); }
+  .tv-main .cat-head { min-height: 6.4vh; font-size: clamp(11px, 1.8vw, 18px); }
+  .tv-lobby h1 { font-size: clamp(30px, 8vw, 64px); }
+  .tv-lobby .sub { font-size: clamp(14px, 2.4vw, 22px); }
+}
+
+/* бегущие огоньки на ТВ-гирлянде */
+body.tv .xmas-deco .garland::after {
+  animation: garlandTwinkle 2.2s ease-in-out infinite alternate;
+}
+
+.tv-lobby .tv-countdown {
+  font-size: clamp(16px, 1.6vw, 34px);
+  color: var(--ice);
 }

@@ -8,7 +8,7 @@ import { validatePack, type Pack } from "./pack.ts";
 import { Game } from "./game.ts";
 import { detectLan, displayAddresses, selfCheck, ensureWindowsFirewallRule, type LanInfo } from "./net.ts";
 
-const VERSION = "1.3.0";
+const VERSION = "1.4.0";
 const DEFAULT_PORT = 8080;
 let listenPort = DEFAULT_PORT;
 const ROOM_CODE_LEN = 4;

@@ -1,5 +1,5 @@
 // Страница игрока: большая кнопка «Отвечаю!», свой счёт и мини-табло.
-import { $, esc, fmtScore, fmtTime, toast } from "./shared.js";
+import { $, esc, fmtScore, fmtTime, toast, mountXmasDeco } from "./shared.js";
 import { Net } from "./net.js";
 
 const params = new URLSearchParams(location.search);
@@ -37,6 +37,8 @@ els.hello.textContent = `Привет, ${NAME}!`;
 let state = null;
 let lastSoundSeq = -1;
 let buzzLockedUntil = 0;
+
+mountXmasDeco();
 
 const net = new Net({
   onOpen() {

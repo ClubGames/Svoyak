@@ -6,8 +6,9 @@
   <title>Свояк — новогодняя игра</title>
   <link rel="stylesheet" href="/css/base.css">
   <style>
-    .gate { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center; position: relative; z-index: 1; }
-    .gate h1 { font-size: clamp(34px, 8vw, 76px); color: var(--gold); text-shadow: 0 0 40px rgba(255,211,92,.25); }
+    .gate { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 58px 24px 24px; text-align: center; position: relative; z-index: 1; }
+    .gate h1 { font-size: clamp(34px, 8vw, 76px); color: var(--gold); text-shadow: 0 0 40px rgba(255,211,92,.25); margin: 0; }
+    .gate .countdown { min-height: 1.2em; }
     .gate .card { padding: 26px; width: min(580px, 100%); display: flex; flex-direction: column; gap: 14px; }
     .btn-row { display: flex; gap: 12px; flex-wrap: wrap; }
     .btn-row button { flex: 1; min-width: 150px; padding: 16px; font-size: 1.1rem; }
@@ -16,11 +17,28 @@
     #playerForm { display: flex; flex-direction: column; gap: 10px; }
     .steps { text-align: left; color: var(--muted); font-size: .95rem; line-height: 1.5; }
     .steps b { color: var(--gold); }
+    @media (max-width: 480px) {
+      .xmas-deco .star { display: none; }
+      .gate { padding: 52px 14px 18px; gap: 12px; }
+      .gate .card { padding: 18px; gap: 12px; }
+      .btn-row button { min-width: 0; padding: 14px; font-size: 1rem; }
+      .steps { font-size: .85rem; }
+      .code-input { font-size: 1.4rem; }
+    }
   </style>
 </head>
 <body>
+  <div class="xmas-deco" aria-hidden="true">
+    <div class="garland"></div>
+    <div class="drift"></div>
+    <div class="star s1">✦</div>
+    <div class="star s2">✦</div>
+    <div class="star s3">✦</div>
+    <div class="star s4">✦</div>
+  </div>
   <div class="gate">
-    <h1>❄ СВОЯК ❄</h1>
+    <div class="gate-title"><span>🎄</span><h1>СВОЯК</h1><span>🎄</span></div>
+    <div class="countdown" id="countdown"></div>
     <div class="sub">Новогодняя викторина · один компьютер — много экранов</div>
     <div class="card">
       <div class="sub" id="hint">Выберите, кем вы заходите</div>
@@ -42,6 +60,43 @@
     </div>
   </div>
   <script>
+    // Гирлянда и обратный отсчёт до Нового года (без внешних зависимостей).
+    (function () {
+      const bulbs = ["#ffd35c", "#ff6b6b", "#5cd6ff", "#7dff9c", "#ff9cff", "#ffb300"];
+      let svg = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="44" viewBox="0 0 240 44">';
+      svg += '<path d="M0 10 C 40 26, 80 26, 120 10 C 160 26, 200 26, 240 10" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2"/>';
+      for (let i = 0; i < 6; i++) {
+        const x = 20 + i * 40, y = i % 2 === 0 ? 20 : 26, c = bulbs[i % bulbs.length];
+        svg += '<circle cx="' + x + '" cy="' + y + '" r="5.5" fill="' + c + '" opacity=".95"/>';
+        svg += '<circle cx="' + x + '" cy="' + y + '" r="10" fill="' + c + '" opacity=".18"/>';
+      }
+      svg += '</svg>';
+      const url = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '")';
+      const g = document.querySelector(".xmas-deco .garland");
+      if (g) {
+        g.style.backgroundImage = url;
+        const st = document.createElement("style");
+        st.textContent = ".xmas-deco .garland::after { background-image: " + url + "; }";
+        document.head.appendChild(st);
+      }
+      const el = document.getElementById("countdown");
+      const tick = () => {
+        if (!el) return;
+        const now = new Date();
+        const t = new Date(now.getFullYear() + 1, 0, 1, 0, 0, 0);
+        const totalSec = Math.max(0, Math.floor((t.getTime() - now.getTime()) / 1000));
+        const d = Math.floor(totalSec / 86400);
+        const h = Math.floor((totalSec % 86400) / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const sec = totalSec % 60;
+        const p = (n) => String(n).padStart(2, "0");
+        el.textContent = d >= 1
+          ? "До Нового года " + d + " " + (d % 10 === 1 && d % 100 !== 11 ? "день" : (d % 10 >= 2 && d % 10 <= 4 && (d % 100 < 10 || d % 100 >= 20) ? "дня" : "дней")) + " " + p(h) + ":" + p(m) + ":" + p(sec)
+          : "До Нового года " + p(h) + ":" + p(m) + ":" + p(sec);
+      };
+      tick();
+      setInterval(tick, 1000);
+    })();
     const params = new URLSearchParams(location.search);
     const room = (params.get("room") || "").toUpperCase();
     // Открыли на телефоне без параметров? Сразу показываем пульт ведущего — так проще всего

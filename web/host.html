@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Свояк — пульт ведущего</title>
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/host.css">
@@ -10,7 +10,8 @@
 <body class="host">
   <div class="host-shell">
     <div class="host-top">
-      <div class="logo">❄ СВОЯК · НОВЫЙ ГОД</div>
+      <div class="logo">🎄 СВОЯК · НОВЫЙ ГОД</div>
+      <div class="pill countdown-pill" id="countdownPill"><span class="countdown" id="countdown"></span></div>
       <div class="pill" id="roomPill">Комната: <b id="roomCode">····</b></div>
       <div class="pill live" id="tvPill"><span class="dot"></span> экран <b id="tvCount">0</b></div>
       <div class="spacer"></div>
@@ -24,7 +25,6 @@
   </div>
 
   <div id="modalHost"></div>
-  <script type="module" src="/js/qr.js"></script>
   <script type="module" src="/js/host.js"></script>
 </body>
 </html>

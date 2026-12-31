@@ -7,7 +7,8 @@ body.host { padding: 0; }
   grid-template-rows: auto 1fr;
   gap: 14px;
   min-height: 100vh;
-  padding: 14px;
+  min-height: 100dvh;
+  padding: calc(14px + 34px) calc(14px + var(--safe-right)) calc(14px + var(--safe-bottom)) calc(14px + var(--safe-left));
   position: relative;
   z-index: 1;
 }
@@ -51,6 +52,11 @@ body.host { padding: 0; }
   white-space: nowrap;
 }
 .pill b { color: var(--gold); font-family: "Russo One", sans-serif; letter-spacing: .06em; }
+.pill.countdown-pill {
+  border-color: rgba(159, 224, 255, .45);
+  color: var(--ice);
+  font-variant-numeric: tabular-nums;
+}
 .pill.live { border-color: var(--green); color: #b8ffd4; }
 .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
 
@@ -202,7 +208,7 @@ body.host { padding: 0; }
     grid-template-columns: 1fr;
     grid-template-rows: auto auto auto;
     gap: 10px;
-    padding: 10px;
+    padding: calc(10px + 28px) calc(10px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(10px + var(--safe-left));
   }
   .host-top {
     gap: 8px;
@@ -210,11 +216,15 @@ body.host { padding: 0; }
     top: 0;
     z-index: 20;
     background: rgba(6, 13, 28, .92);
+    backdrop-filter: blur(6px);
     padding: 8px 4px;
     border-radius: 12px;
     flex-wrap: nowrap;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
   }
+  .host-top::-webkit-scrollbar { display: none; }
   .host-top .logo { font-size: 1.05rem; }
   .host-top .spacer { display: none; }
   .host-top .pill { font-size: .8rem; padding: 4px 9px; }
@@ -263,7 +273,11 @@ body.host { padding: 0; }
   .host-top .logo { font-size: .95rem; }
   .cat-head { font-size: .6rem; }
   .cell { min-height: 40px; font-size: .92rem; }
-  .host-shell { padding: 8px; }
+  .host-shell { padding: calc(8px + 26px) calc(8px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(8px + var(--safe-left)); }
+  /* в шапке оставляем главное: комната и отсчёт; служебные кнопки — компактнее */
+  .host-top .pill { font-size: .72rem; padding: 3px 8px; }
+  .host-top button { font-size: .72rem; padding: 6px 8px; }
+  .host-top { gap: 6px; }
 }
 
 /* ---------- ручное управление счётом ---------- */
@@ -284,6 +298,86 @@ body.host { padding: 0; }
 .mod-panel { border-color: rgba(255, 211, 92, .45); }
 
 @media (max-width: 900px) {
-  .score-edit .score-input { width: 110px; padding: 9px 10px; font-size: .95rem; }
+  .score-edit .score-input { width: 110px; padding: 9px 10px; font-size: 16px; }
   .score-edit button { padding: 9px 11px; font-size: .85rem; }
+  .stake-row input, .player-edit input { font-size: 16px; }
+}
+
+/* ---------- телефон: тач-удобства ---------- */
+@media (max-width: 900px) {
+  body.host { -webkit-tap-highlight-color: transparent; }
+  .host-shell { padding-left: calc(10px + var(--safe-left)); padding-right: calc(10px + var(--safe-right)); }
+
+  /* крупные цели нажатия: минимум 44px по высоте */
+  .host-main button, .host-side button { min-height: 44px; }
+  button.small { min-height: 40px; }
+  .score-edit button { min-height: 40px; }
+  .chip-btn { min-height: 40px; }
+
+  /* никакой горизонтальной прокрутки страницы */
+  body.host { overflow-x: hidden; }
+  .host-main, .host-side, .panel, .card { max-width: 100%; }
+  .question-text, .q-preview { overflow-wrap: anywhere; }
+
+  /* номерные поля — без зума при фокусе на iOS (>=16px) */
+  input[type="text"], input[type="number"], select { font-size: 16px; }
+}
+
+/* ---------- телефон горизонтально: две колонки ---------- */
+@media (orientation: landscape) and (max-height: 560px) {
+  .host-shell {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    gap: 8px 12px;
+    padding:
+      calc(6px + var(--safe-top))
+      calc(14px + var(--safe-right))
+      calc(8px + var(--safe-bottom))
+      calc(14px + var(--safe-left));
+  }
+  .host-top {
+    position: static;
+    padding: 4px 0;
+    gap: 6px;
+  }
+  .host-top .logo { font-size: .9rem; }
+  .host-top .pill { font-size: .72rem; padding: 3px 8px; }
+  .host-top button { font-size: .72rem; padding: 6px 8px; }
+
+  /* в ландшафте управление и табло рядом: кнопки слева, табло справа */
+  .host-main { order: 2; }
+  .host-side { order: 1; }
+  .host-shell.lobby-mode .host-main { order: 1; }
+  .host-shell.lobby-mode .host-side { order: 2; }
+
+  .panel { padding: 10px; }
+  .panel h3 { font-size: .9rem; margin-bottom: 6px; }
+
+  /* табло: компактные клетки, всё влезает по высоте */
+  .board-grid, .board-row { gap: 4px; }
+  .cell { min-height: 34px; font-size: .82rem; border-radius: 8px; }
+  .cat-head { min-height: 38px; font-size: .56rem; padding: 4px 2px; border-radius: 8px; }
+  .round-title { font-size: .95rem; margin-bottom: 6px; }
+
+  .players { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 6px; }
+  .player-card { padding: 6px 8px; }
+  .player-card .pname { font-size: .8rem; }
+  .player-card .pscore { font-size: 1.05rem; }
+
+  .question-text { font-size: 1rem; }
+  .answer-box { font-size: .95rem; padding: 8px 10px; }
+  .q-preview { font-size: .95rem; }
+
+  button { min-height: 38px; padding: 8px 10px; font-size: .88rem; }
+  button.small { min-height: 34px; padding: 6px 9px; font-size: .78rem; }
+  .score-edit button { min-height: 34px; }
+  .score-edit .score-input { width: 88px; padding: 6px 8px; }
+
+  /* в ландшафте боковая панель скроллится сама, чтобы пульт всегда был под рукой */
+  .host-side {
+    max-height: calc(100dvh - 92px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-right: 2px;
+  }
 }

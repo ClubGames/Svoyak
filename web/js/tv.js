@@ -1,8 +1,7 @@
 // Экран для телевизора: только показывает игру, ничего не нажимает.
-import { $, esc, fmtScore, fmtTime, toast } from "./shared.js";
+import { $, esc, fmtScore, fmtTime, toast, mountXmasDeco, startNewYearCountdown } from "./shared.js";
 import { renderBoard, renderPlayers, renderQuestion, renderFinal, renderResults, renderTiebreak } from "./render.js";
 import { Net } from "./net.js";
-import { makeQR } from "./qr.js";
 
 const params = new URLSearchParams(location.search);
 const ROOM = (params.get("room") || "MAIN").toUpperCase();
@@ -11,6 +10,8 @@ const ROLE = "tv";
 let state = null;
 let lastSoundSeq = -1;
 let lastPhase = "";
+
+mountXmasDeco();
 
 const els = {
   top: $("#top"),
@@ -21,24 +22,10 @@ const els = {
   timer: $("#timer"),
   footerNote: $("#footerNote"),
   netPill: $("#netPill"),
-  qrCorner: $("#qrCorner"),
-  qrImg: $("#qrImg"),
-  roomCode: $("#roomCode"),
 };
 
 function connectBase() {
   return (params.get("connect") || location.origin).replace(/\/$/, "");
-}
-
-function qrDataUrl(text) {
-  return makeQR(text);
-}
-
-function showQR() {
-  const url = `${connectBase()}/?room=${ROOM}`;
-  els.qrCorner.classList.remove("hidden");
-  els.roomCode.textContent = ROOM;
-  els.qrImg.src = qrDataUrl(url);
 }
 
 // ---- звуки (синтез, чтобы не тащить файлы) ----
@@ -168,7 +155,7 @@ function render() {
   document.title = `Свояк · ${state.roundTitle || "игра"} · ${ROOM}`;
 
   els.top.classList.toggle("hidden", state.phase === "lobby");
-  els.logo.textContent = "СВОЯК · НОВЫЙ ГОД";
+  els.logo.textContent = "🎄 СВОЯК · НОВЫЙ ГОД";
   els.roundTitle.textContent = state.roundTitle || "";
 
   els.players.innerHTML = "";
@@ -205,21 +192,21 @@ function buildMain() {
     wrap.className = "tv-lobby";
     const url = `${connectBase()}/?room=${ROOM}`;
     wrap.innerHTML = `
-      <h1>СВОЯК</h1>
-      <div class="sub">Новогодняя игра ждёт! Играйте с этого экрана.</div>
-      <div class="qr-wrap">
-        <img id="lobbyQr" alt="QR">
-        <div>
-          <div class="sub">Комната</div>
-          <div class="code-big">${esc(ROOM)}</div>
-        </div>
+      <div class="xmas-title">
+        <span class="tree">🎄</span>
+        <h1>СВОЯК</h1>
+        <span class="tree">🎄</span>
       </div>
-      <div class="sub">Телефоны-кнопки подключаются по QR или по адресу:</div>
-      <div class="addr">${esc(url)}</div>`;
-    setTimeout(() => {
-      const img = wrap.querySelector("#lobbyQr");
-      if (img) img.src = qrDataUrl(url);
-    }, 0);
+      <div class="sub">Новогодняя игра ждёт! Играйте с этого экрана.</div>
+      <div class="room-plate">
+        <div class="sub">Комната</div>
+        <div class="code-big">${esc(ROOM)}</div>
+      </div>
+      <div class="sub">Телефоны-кнопки подключаются по адресу:</div>
+      <div class="addr">${esc(url)}</div>
+      <div class="countdown tv-countdown" id="tvCountdown"></div>`;
+    const cd = wrap.querySelector("#tvCountdown");
+    if (cd) startNewYearCountdown(cd);
     return wrap;
   }
 
@@ -299,7 +286,6 @@ const iv = setInterval(() => {
   }
 }, 150);
 
-showQR();
 
 // Открыть полноэкранный режим по двойному клику (удобно на ТВ-браузере)
 document.addEventListener("dblclick", () => {

@@ -1,5 +1,5 @@
 // Пульт ведущего: управляет игрой, видит ответы, подсказки, ставки.
-import { $, esc, fmtScore, fmtTime, toast } from "./shared.js";
+import { $, esc, fmtScore, fmtTime, toast, mountXmasDeco, startNewYearCountdown } from "./shared.js";
 import { renderBoard, renderPlayers, renderQuestion, renderFinal, renderResults, renderTiebreak } from "./render.js";
 import { Net } from "./net.js";
 import { makeQR } from "./qr.js";
@@ -10,8 +10,11 @@ const ROOM = (params.get("room") || "MAIN").toUpperCase();
 let state = null;
 let connectionError = "";
 
+mountXmasDeco();
+
 const els = {
   main: $("#main"),
+  countdown: $("#countdown"),
   side: $("#side"),
   roomCode: $("#roomCode"),
   tvCount: $("#tvCount"),
@@ -83,6 +86,7 @@ function tvUrlLan() {
 }
 
 els.roomCode.textContent = ROOM;
+if (els.countdown) startNewYearCountdown(els.countdown);
 els.btnOpenTv.addEventListener("click", () => window.open(tvUrl(), "_blank"));
 els.btnCopyTv.addEventListener("click", async () => {
   const lan = state && state.publicUrl ? `${String(state.publicUrl).replace(/\/$/, "")}/tv?room=${ROOM}` : tvUrl();
