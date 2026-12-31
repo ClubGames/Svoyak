@@ -1,0 +1,50 @@
+name: Сборка релиза
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Код
+        uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+
+      - name: Сборка (Windows + Linux)
+        run: node scripts/build.mjs all
+
+      - name: Проверка, что файлы собрались
+        run: |
+          ls -lh release/
+          test -f release/svoyak.exe
+          test -f release/svoyak
+
+      - name: Прицепить файлы к релизу
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/svoyak.exe
+            release/svoyak
+
+      - name: Сохранить артефакты сборки
+        uses: actions/upload-artifact@v4
+        with:
+          name: svoyak-binaries
+          path: release/*
