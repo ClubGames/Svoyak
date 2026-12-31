@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Свояк — экран для игры</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/tv.css">
+</head>
+<body class="tv">
+  <div class="tv-shell">
+    <div class="tv-top hidden" id="top">
+      <div class="tv-logo" id="logo">СВОЯК</div>
+      <div class="tv-round" id="roundTitle"></div>
+      <div class="tv-spacer"></div>
+      <div class="pill live hidden" id="netPill"><span class="dot"></span> экран подключён</div>
+    </div>
+    <div class="tv-players" id="players"></div>
+    <div class="tv-main" id="main"></div>
+    <div class="tv-footer">
+      <div id="footerNote"></div>
+      <div class="tv-timer" id="timer"></div>
+    </div>
+  </div>
+  <div class="tv-qr-corner hidden" id="qrCorner">
+    <img id="qrImg" alt="QR-код для подключения">
+    <div>
+      <div class="cap">Подключиться с телефона</div>
+      <div class="code-big" id="roomCode">····</div>
+    </div>
+  </div>
+  <script type="module" src="/js/qr.js"></script>
+  <script type="module" src="/js/tv.js"></script>
+</body>
+</html>

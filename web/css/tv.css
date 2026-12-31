@@ -1,0 +1,217 @@
+/* Стили экрана для телевизора / проектора */
+body.tv {
+  overflow: hidden;
+}
+
+.tv-shell {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  padding: 2.2vh 2.6vw;
+  display: flex;
+  flex-direction: column;
+  gap: 2vh;
+}
+
+.tv-top {
+  display: flex;
+  align-items: center;
+  gap: 2vw;
+}
+.tv-logo {
+  font-family: "Russo One", sans-serif;
+  font-size: clamp(22px, 2.2vw, 46px);
+  color: var(--gold);
+  white-space: nowrap;
+}
+.tv-round {
+  font-family: "Russo One", sans-serif;
+  font-size: clamp(14px, 1.4vw, 28px);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-spacer { flex: 1; }
+
+.tv-players {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1.2vw;
+}
+.tv-players .player-card { padding: 1.2vh 1.4vw; }
+.tv-players .player-card .pname { font-size: clamp(16px, 1.5vw, 30px); }
+.tv-players .player-card .pscore { font-size: clamp(24px, 2.6vw, 52px); }
+
+.tv-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
+
+.tv-main .board-grid { width: 100%; }
+.tv-main .cat-head {
+  min-height: 9vh;
+  font-size: clamp(14px, 1.5vw, 30px);
+  padding: 1.2vh 0.8vw;
+}
+.tv-main .cell {
+  min-height: 10vh;
+  font-size: clamp(26px, 3.2vw, 66px);
+}
+.tv-main .round-title { font-size: clamp(18px, 1.9vw, 38px); }
+
+.tv-question {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 2.2vh;
+  padding: 2vh 2vw;
+}
+.tv-question .question-text {
+  font-size: clamp(26px, 3.4vw, 72px);
+  line-height: 1.22;
+  max-width: 90vw;
+}
+.tv-question .answer-box {
+  font-size: clamp(22px, 2.6vw, 54px);
+}
+.tv-question .hint { font-size: clamp(16px, 1.5vw, 30px); }
+.tv-question .special-badge { font-size: clamp(18px, 2vw, 40px); padding: 1vh 2vw; }
+
+.tv-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2vw;
+  font-size: clamp(14px, 1.2vw, 26px);
+  color: var(--muted);
+}
+
+.tv-timer {
+  font-family: "Russo One", sans-serif;
+  font-size: clamp(22px, 2.2vw, 44px);
+  color: var(--gold);
+}
+
+.tv-lobby {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3vh;
+  text-align: center;
+  flex: 1;
+}
+.tv-lobby h1 {
+  font-size: clamp(34px, 5vw, 110px);
+  color: var(--gold);
+  text-shadow: 0 0 40px rgba(255, 211, 92, .25);
+}
+.tv-lobby .sub {
+  font-size: clamp(18px, 2vw, 40px);
+  color: var(--muted);
+}
+.tv-lobby .qr-wrap {
+  display: flex;
+  align-items: center;
+  gap: 2vw;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.tv-lobby .qr-wrap img {
+  width: clamp(160px, 16vw, 320px);
+  height: clamp(160px, 16vw, 320px);
+  background: #fff;
+  border-radius: 18px;
+  padding: 10px;
+  image-rendering: pixelated;
+}
+.tv-lobby .code-big {
+  font-family: "Russo One", sans-serif;
+  font-size: clamp(30px, 3.4vw, 72px);
+  letter-spacing: .16em;
+  color: var(--gold);
+}
+.tv-lobby .addr {
+  font-size: clamp(16px, 1.5vw, 32px);
+  color: var(--blue);
+  font-family: ui-monospace, Consolas, monospace;
+}
+
+/* темы финала */
+.topics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.2vw;
+}
+.topic-chip-static {
+  background: linear-gradient(180deg, #1d3a6b, #162c52);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 2vh 1vw;
+  text-align: center;
+  font-family: "Russo One", sans-serif;
+  font-size: clamp(16px, 1.7vw, 34px);
+  color: var(--gold);
+}
+.topic-chip-static.gone {
+  background: #0a1730;
+  color: #2a4266;
+  border-color: #172a49;
+  text-decoration: line-through;
+}
+
+.final-box { display: flex; flex-direction: column; gap: 1.5vh; }
+.final-box .question-text { font-size: clamp(26px, 3vw, 64px); }
+.final-box .hint { font-size: clamp(16px, 1.5vw, 30px); }
+
+.tb-list { display: flex; gap: 1vw; flex-wrap: wrap; }
+.tb-step {
+  padding: 1vh 1.6vw;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #0f2344;
+  font-family: "Russo One", sans-serif;
+  font-size: clamp(16px, 1.6vw, 32px);
+  color: var(--muted);
+}
+.tb-step.now { border-color: var(--gold); color: var(--gold); }
+.tb-step.done { opacity: .45; }
+
+.tv-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  font-size: clamp(20px, 2vw, 40px);
+  color: var(--muted);
+  text-align: center;
+}
+
+.results-list { display: flex; flex-direction: column; gap: 1.2vh; max-width: 900px; margin: 0 auto; width: 100%; }
+.tv-main .result-row { padding: 1.4vh 1.6vw; }
+.tv-main .result-row .nm { font-size: clamp(18px, 2vw, 42px); }
+.tv-main .result-row .sc { font-size: clamp(20px, 2.2vw, 48px); }
+.tv-main .result-row .medal { font-size: clamp(24px, 2.6vw, 54px); }
+
+.tv-qr-corner {
+  position: fixed;
+  right: 1.4vw;
+  bottom: 1.4vh;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(10, 23, 48, .85);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 10px 14px;
+  z-index: 50;
+}
+.tv-qr-corner img { width: 120px; height: 120px; background: #fff; border-radius: 10px; padding: 6px; image-rendering: pixelated; }
+.tv-qr-corner .code-big { font-family: "Russo One", sans-serif; font-size: 34px; letter-spacing: .12em; color: var(--gold); }
+.tv-qr-corner .cap { font-size: 14px; color: var(--muted); }

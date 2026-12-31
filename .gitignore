@@ -1,0 +1,7 @@
+# готовые сборки (большие бинарники) — собираются скриптом scripts/build.mjs
+release/
+dist/
+# зависимости и кэши
+node_modules/
+.bun/
+*.log
