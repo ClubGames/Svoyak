@@ -106,6 +106,12 @@ export function renderPlayers(state, opts) {
       tag.textContent = "отвечает…";
       card.appendChild(tag);
     }
+    if (p.hints > 0) {
+      const h = document.createElement("div");
+      h.className = "hint-token";
+      h.textContent = `💡 подсказка${p.hints > 1 ? " ×" + p.hints : ""}`;
+      card.appendChild(h);
+    }
     box.appendChild(card);
   }
   return box;
@@ -129,7 +135,8 @@ export function renderQuestion(state, opts) {
   head.className = "row wrap";
   const cat = document.createElement("span");
   cat.className = "muted";
-  cat.textContent = `${cur.category} · ${fmtScore(cur.value)}`;
+  const isMod = cur.stage === "modifier_buzz" || cur.stage === "modifier_choice" || cur.stage === "modifier_done";
+  cat.textContent = isMod ? "Секретная клетка" : `${cur.category} · ${fmtScore(cur.value)}`;
   head.appendChild(cat);
   box.appendChild(head);
 
@@ -177,6 +184,49 @@ export function renderQuestion(state, opts) {
     t.className = "hint";
     t.textContent = `Номинал вопроса: ${fmtScore(cur.value)}. Максимальная ставка — сумма на счёте игрока.`;
     box.appendChild(t);
+    return box;
+  }
+
+  // ---- Клетка-модификатор: вопроса нет, сюрприз тому, кто первым нажмёт кнопку ----
+  if (cur.stage === "modifier_buzz" || cur.stage === "modifier_choice" || cur.stage === "modifier_done") {
+    const m = cur.modifier || {};
+    const big = document.createElement("div");
+    big.className = "mod-big";
+    big.textContent = "✨ МОДИФИКАТОР ✨";
+    box.appendChild(big);
+
+    if (cur.stage === "modifier_buzz") {
+      const sub = document.createElement("div");
+      sub.className = "hint";
+      sub.style.fontSize = "clamp(16px, 1.8vw, 32px)";
+      sub.textContent = "Кто первый нажмёт кнопку — того и сюрприз!";
+      box.appendChild(sub);
+      return box;
+    }
+
+    const who = document.createElement("div");
+    who.className = "answer-box";
+    who.style.marginTop = "12px";
+    who.textContent = `Забирает: ${playerName(state, m.holder)}`;
+    box.appendChild(who);
+
+    if (cur.stage === "modifier_choice") {
+      const sub = document.createElement("div");
+      sub.className = "hint";
+      sub.style.fontSize = "clamp(16px, 1.8vw, 30px)";
+      sub.textContent =
+        m.kind === "rob" ? "Выбирает, у кого забрать 500 очков…" : "Выбирает, с кем поменяться счётом…";
+      box.appendChild(sub);
+      return box;
+    }
+
+    if (m.text) {
+      const t = document.createElement("div");
+      t.className = "question-text";
+      t.style.margin = "12px 0";
+      t.textContent = m.text;
+      box.appendChild(t);
+    }
     return box;
   }
 
@@ -353,13 +403,14 @@ export function renderTiebreak(state) {
   box.appendChild(list);
 
   const q = (tb.questions || [])[tb.index];
+  const stage = tb.stage || "hidden";
   if (q) {
     const text = document.createElement("div");
     text.className = "question-text";
     text.style.margin = "16px 0";
-    text.textContent = tb.revealed ? q.text : "Вопрос закрыт";
+    text.textContent = stage !== "hidden" ? q.text : `Вопрос ${tb.index + 1} · ${fmtScore(q.value)}`;
     box.appendChild(text);
-    if (tb.revealed && q.answer) {
+    if (stage === "reveal" && q.answer) {
       const a = document.createElement("div");
       a.className = "answer-box";
       a.textContent = `Ответ: ${q.answer}`;

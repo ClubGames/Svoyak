@@ -215,3 +215,19 @@ body.tv {
 .tv-qr-corner img { width: 120px; height: 120px; background: #fff; border-radius: 10px; padding: 6px; image-rendering: pixelated; }
 .tv-qr-corner .code-big { font-family: "Russo One", sans-serif; font-size: 34px; letter-spacing: .12em; color: var(--gold); }
 .tv-qr-corner .cap { font-size: 14px; color: var(--muted); }
+
+/* ---- победный экран и конфетти ---- */
+.tv-win .win-name {
+  font-family: "Russo One", sans-serif;
+  font-size: clamp(28px, 4vw, 88px);
+  color: #fff;
+  text-shadow: 0 0 40px rgba(255, 211, 92, .55);
+  animation: winPulse 1.4s ease-in-out infinite alternate;
+}
+@keyframes winPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.04); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv-win .win-name { animation: none; }
+}

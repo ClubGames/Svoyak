@@ -17,7 +17,55 @@ export type QuestionStage =
   | "cat_open"
   | "auction_bid"
   | "auction_open"
+  | "modifier_buzz"
+  | "modifier_choice"
+  | "modifier_done"
   | "done";
+
+/** Модификатор — клетка без вопроса: кто первым нажал кнопку, того и приз (или наказание). */
+export type ModifierKind = "flip" | "jackpot" | "dummy" | "rob" | "double" | "generous" | "hint" | "swap";
+
+export interface ModifierDef {
+  kind: ModifierKind;
+  title: string;
+  icon: string;
+  desc: string;
+  /** Нужно выбрать соперника (у кого забрать / с кем поменяться). */
+  needsTarget?: boolean;
+}
+
+export const MODIFIER_LIST: ModifierDef[] = [
+  { kind: "flip", title: "Плюс на минус", icon: "🔄", desc: "Счёт получившего меняет знак." },
+  { kind: "jackpot", title: "Джекпот", icon: "🎰", desc: "+2000 очков получившему." },
+  { kind: "double", title: "Удвоение", icon: "✖️", desc: "Счёт получившего удваивается." },
+  { kind: "rob", title: "Забери 500", icon: "🦹", desc: "Получивший забирает 500 у выбранного соперника.", needsTarget: true },
+  { kind: "swap", title: "Обмен", icon: "🔀", desc: "Получивший меняется счётом с выбранным соперником.", needsTarget: true },
+  { kind: "generous", title: "Щедрость", icon: "🎁", desc: "−500 получившему, +500 каждому другому." },
+  { kind: "hint", title: "Подсказка", icon: "💡", desc: "Жетон подсказки: ведущий один раз поможет с ответом." },
+  { kind: "dummy", title: "Пустышка", icon: "🫧", desc: "Ничего не происходит." },
+];
+
+export const MODIFIERS: Record<ModifierKind, ModifierDef> = MODIFIER_LIST.reduce(
+  (acc, m) => ((acc[m.kind] = m), acc),
+  {} as Record<ModifierKind, ModifierDef>,
+);
+
+/** Суммы для модификаторов. */
+export const MOD_JACKPOT = 2000;
+export const MOD_STEP = 500;
+
+export interface ModifierState {
+  /** Вид модификатора (скрыт от игроков, пока никто не нажал). */
+  kind: ModifierKind | null;
+  /** Кто забрал модификатор. */
+  holder: string | null;
+  /** Кого выбрали для «Забери»/«Обмен». */
+  target: string | null;
+  /** Применён ли эффект. */
+  applied: boolean;
+  /** Что произошло — текст для экрана. */
+  text: string;
+}
 
 export interface Buzz {
   pid: string;
@@ -41,6 +89,8 @@ export interface CurrentQuestion {
   auctionBid: number | null;
   revealed: boolean;
   outcome: { pid: string; correct: boolean; delta: number } | null;
+  /** Клетка-модификатор: без вопроса, сюрприз тому, кто первым нажмёт кнопку. */
+  modifier: ModifierState | null;
 }
 
 export interface FinalState {
@@ -58,7 +108,8 @@ export interface FinalState {
 
 export interface TiebreakState {
   index: number;
-  revealed: boolean;
+  /** hidden — вопрос ещё не открыт; question — виден вопрос (ответа нет!); reveal — показан ответ. */
+  stage: "hidden" | "question" | "reveal";
   judgments: Record<string, boolean | null>;
   finished: boolean;
   contenders: string[];
@@ -74,6 +125,21 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 export interface Action {
   type: string;
   [k: string]: any;
+}
+
+/** Что из модификатора видно зрителям/игрокам, а что — только ведущему. */
+function modifierForRole(m: ModifierState, role: "host" | "tv" | "player") {
+  const isHost = role === "host";
+  const opened = !!m.holder || m.applied;
+  return {
+    kind: isHost || opened ? m.kind : null,
+    holder: m.holder,
+    target: m.target,
+    applied: m.applied,
+    text: opened ? m.text : null,
+    // пока никто не нажал — только интрига
+    pending: !opened,
+  };
 }
 
 export class Game {
@@ -98,7 +164,13 @@ export class Game {
     revealed: false,
     judgments: {},
   };
-  tiebreak: TiebreakState = { index: 0, revealed: false, judgments: {}, finished: false, contenders: [] };
+  tiebreak: TiebreakState = { index: 0, stage: "hidden", judgments: {}, finished: false, contenders: [] };
+  /** Сколько клеток-модификаторов в каждом раунде (0 — выключить). */
+  modifierCount = 3;
+  /** Где лежат модификаторы: ключ "раунд:категория:вопрос" → вид. */
+  modifiers: Record<string, ModifierKind> = {};
+  /** Жетоны подсказки у игроков. */
+  hints: Record<string, number> = {};
   winnerId: string | null = null;
   message = "";
   sound: { kind: string; seq: number; data?: string } = { kind: "", seq: 0 };
@@ -129,8 +201,8 @@ export class Game {
   }
 
   /** Ключ ячейки для состояния «сыграно» (уникален внутри раунда). */
-  usedKey(ci: number, qi: number) {
-    return `${ci}:${qi}`;
+  usedKey(ci: number, qi: number, r = this.round) {
+    return `${r}:${ci}:${qi}`;
   }
 
   roundValues(r = this.round): number[] {
@@ -167,7 +239,7 @@ export class Game {
     if (!round) return true;
     for (let ci = 0; ci < round.categories.length; ci++) {
       for (let qi = 0; qi < round.categories[ci].questions.length; qi++) {
-        if (!this.used.has(this.usedKey(ci, qi))) return false;
+        if (!this.used.has(this.usedKey(ci, qi, r))) return false;
       }
     }
     return true;
@@ -177,6 +249,34 @@ export class Game {
     if (!this.players.length) return null;
     const sorted = [...this.players].sort((a, b) => a.score - b.score);
     return sorted[0].id;
+  }
+
+  /** Ведущий вручную задаёт счёт игроку. */
+  setScore(pid: string, score: number) {
+    const p = this.player(pid);
+    if (!p) return "Игрок не найден";
+    const v = Math.round(Number(score));
+    if (!Number.isFinite(v)) return "Некорректный счёт";
+    p.score = v;
+    return null;
+  }
+
+  /** Ведущий вручную начисляет/списывает очки (может уйти в минус). */
+  addPoints(pid: string, delta: number) {
+    const p = this.player(pid);
+    if (!p) return "Игрок не найден";
+    const v = Math.round(Number(delta));
+    if (!Number.isFinite(v) || v === 0) return "Укажите сумму";
+    p.score += v;
+    return null;
+  }
+
+  /** Ведущий вручную передаёт право выбора вопроса. */
+  setPicker(pid: string) {
+    const p = this.player(pid);
+    if (!p) return "Игрок не найден";
+    this.picker = p.id;
+    return null;
   }
 
   maxScore(): number {
@@ -218,6 +318,7 @@ export class Game {
         revealed: current.revealed,
         outcome: current.outcome,
         text: q.text,
+        modifier: current.modifier ? modifierForRole(current.modifier, role) : null,
         answer: showAnswer ? q.answer : null,
         hostAnswer: isHost ? q.answer : null,
         image: q.image ?? null,
@@ -247,10 +348,11 @@ export class Game {
       removingPid: fin.remaining.length > 1 && fin.order.length ? fin.order[fin.turn % fin.order.length] : null,
     };
 
-    const tbQuestions = (this.pack.tiebreak ?? []).map((t) => ({
+    const tbQuestions = (this.pack.tiebreak ?? []).map((t, i) => ({
       value: t.value,
-      text: t.text,
-      answer: this.tiebreak.revealed || isHost ? t.answer : null,
+      // Текст вопроса виден только на открытом вопросе, ответ — только после раскрытия.
+      text: i === this.tiebreak.index && this.tiebreak.stage !== "hidden" ? t.text : null,
+      answer: (this.tiebreak.stage === "reveal" || isHost) ? t.answer : null,
       image: t.image ?? null,
     }));
 
@@ -273,11 +375,12 @@ export class Game {
             qi,
             key: this.key(ci, qi),
             value: qq.value,
-            used: this.used.has(this.usedKey(ci, qi)),
-            special: qq.special ?? null,
+            used: this.used.has(this.usedKey(ci, qi, this.round)),
+            // Вид клетки (кот/аукцион) не раскрываем заранее — сюрприз откроется при выборе клетки.
+            special: null,
           })),
         })) ?? [],
-      players: this.players.map((p) => ({ id: p.id, name: p.name, score: p.score })),
+      players: this.players.map((p) => ({ id: p.id, name: p.name, score: p.score, hints: this.hints[p.id] ?? 0 })),
       picker: this.picker,
       current: cur,
       allUsed: this.allUsed(),
@@ -287,9 +390,12 @@ export class Game {
         this.pack.final && (this.phase === "final" || this.phase === "tiebreak" || this.phase === "results")
           ? this.pack.final.topics.map((t, i) => ({ index: i, name: t.name }))
           : null,
+      modifierCount: this.modifierCount,
+      modifierKinds: MODIFIER_LIST.map((m) => ({ kind: m.kind, title: m.title, icon: m.icon, desc: m.desc })),
       tiebreak: {
         index: this.tiebreak.index,
-        revealed: this.tiebreak.revealed || isHost,
+        stage: this.tiebreak.stage,
+        revealed: this.tiebreak.stage === "reveal",
         judgments: this.tiebreak.judgments,
         finished: this.tiebreak.finished,
         questions: tbQuestions,
@@ -306,11 +412,198 @@ export class Game {
   canBuzz(pid: string): boolean {
     const c = this.current;
     if (!c) return false;
+    if (c.stage === "modifier_buzz") {
+      // Клетка-модификатор: кто первым нажал — того и сюрприз.
+      return !c.modifier?.holder;
+    }
     if (c.stage !== "open" && c.stage !== "cat_open" && c.stage !== "auction_open") return false;
     if (c.solo) return false;
     if (c.excluded.includes(pid)) return false;
     if (c.answering) return false;
     return true;
+  }
+
+  // ---------- модификаторы ----------
+
+  private modKey(r: number, ci: number, qi: number) {
+    return `${r}:${ci}:${qi}`;
+  }
+
+  /** Раскладывает клетки-модификаторы по раунду (только обычные клетки, без кота и аукциона). */
+  dealModifiers(r = this.round) {
+    const round = this.pack.rounds[r];
+    if (!round || this.modifierCount <= 0) return;
+    for (const k of Object.keys(this.modifiers)) {
+      if (k.startsWith(`${r}:`)) delete this.modifiers[k];
+    }
+    const cells: [number, number][] = [];
+    round.categories.forEach((cat, ci) => {
+      cat.questions.forEach((q, qi) => {
+        if (!q.special) cells.push([ci, qi]);
+      });
+    });
+    if (!cells.length) return;
+    // перемешиваем клетки и виды
+    for (let i = cells.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [cells[i], cells[j]] = [cells[j], cells[i]];
+    }
+    const kinds = MODIFIER_LIST.map((m) => m.kind);
+    for (let i = kinds.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
+    }
+    const n = Math.min(this.modifierCount, cells.length, kinds.length);
+    for (let i = 0; i < n; i++) {
+      const [ci, qi] = cells[i];
+      this.modifiers[this.modKey(r, ci, qi)] = kinds[i];
+    }
+  }
+
+  redealModifiers() {
+    this.modifiers = {};
+    for (let r = 0; r < this.pack.rounds.length; r++) this.dealModifiers(r);
+    return null;
+  }
+
+  setModifierCount(n: number) {
+    const v = Math.max(0, Math.min(8, Math.floor(Number(n) || 0)));
+    this.modifierCount = v;
+    this.modifiers = {};
+    if (this.phase === "lobby" || this.phase === "board") {
+      for (let r = 0; r < this.pack.rounds.length; r++) this.dealModifiers(r);
+    }
+    return null;
+  }
+
+  /** Сколько ещё не разыгранных модификаторов осталось в текущем раунде. */
+  private remainingModifiers(r = this.round) {
+    const out: { ci: number; qi: number; kind: ModifierKind }[] = [];
+    for (const key of Object.keys(this.modifiers)) {
+      const [rr, ci, qi] = key.split(":").map(Number);
+      if (rr !== r) continue;
+      if (this.used.has(this.usedKey(ci, qi, rr))) continue;
+      out.push({ ci, qi, kind: this.modifiers[key] });
+    }
+    return out;
+  }
+
+  /** Кто-то (или ведущий вручную) нажал на клетке-модификаторе. */
+  modifierBuzz(pid: string) {
+    const c = this.current;
+    if (!c || c.stage !== "modifier_buzz") return "Сейчас не клетка-модификатор";
+    if (!this.player(pid)) return "Игрок не найден";
+    if (c.modifier?.holder) return "Уже нажали — модификатор разыгран";
+    const m = c.modifier!;
+    m.holder = pid;
+    // Скрываем ценность клетки (это сюрприз, а не вопрос): она не должна светиться как «100».
+    c.value = 0;
+    const def = m.kind ? MODIFIERS[m.kind] : null;
+    if (!def) {
+      m.applied = true;
+      m.text = "Пустышка — ничего не произошло.";
+      c.stage = "modifier_done";
+      return null;
+    }
+    if (def.needsTarget) {
+      c.stage = "modifier_choice";
+      this.beep("modifier");
+      return null;
+    }
+    this.applyModifier(pid, null);
+    return null;
+  }
+
+  /** Применяет эффект модификатора (вызывается автоматически или по кнопке ведущего). */
+  applyModifier(pid: string, target: string | null) {
+    const c = this.current;
+    if (!c || !c.modifier) return "Сейчас нет модификатора";
+    const m = c.modifier;
+    if (m.applied) return "Модификатор уже применён";
+    const p = this.player(pid);
+    if (!p) return "Игрок не найден";
+    const kind = m.kind as ModifierKind;
+    const others = this.players.filter((x) => x.id !== pid);
+    switch (kind) {
+      case "flip": {
+        p.score = -p.score;
+        m.text = `Плюс на минус: счёт ${p.name} сменил знак (${p.score}).`;
+        break;
+      }
+      case "jackpot": {
+        p.score += MOD_JACKPOT;
+        m.text = `Джекпот! ${p.name} получает +${MOD_JACKPOT}.`;
+        break;
+      }
+      case "double": {
+        p.score *= 2;
+        m.text = `Удвоение: счёт ${p.name} стал ${p.score}.`;
+        break;
+      }
+      case "rob": {
+        const t = this.player(target);
+        if (!t || t.id === pid) return "Выберите, у кого забрать очки";
+        t.score -= MOD_STEP;
+        p.score += MOD_STEP;
+        m.target = t.id;
+        m.text = `${p.name} забирает ${MOD_STEP} у ${t.name}.`;
+        break;
+      }
+      case "swap": {
+        const t = this.player(target);
+        if (!t || t.id === pid) return "Выберите, с кем поменяться счётом";
+        const tmp = p.score;
+        p.score = t.score;
+        t.score = tmp;
+        m.target = t.id;
+        m.text = `${p.name} и ${t.name} поменялись счётом.`;
+        break;
+      }
+      case "generous": {
+        p.score -= MOD_STEP;
+        for (const o of others) o.score += MOD_STEP;
+        m.text = `Щедрость: ${p.name} теряет ${MOD_STEP}, остальные получают по ${MOD_STEP}.`;
+        break;
+      }
+      case "hint": {
+        this.hints[pid] = (this.hints[pid] ?? 0) + 1;
+        m.text = `Подсказка: у ${p.name} появился жетон подсказки.`;
+        break;
+      }
+      default: {
+        m.text = "Пустышка — ничего не произошло.";
+      }
+    }
+    m.applied = true;
+    c.stage = "modifier_done";
+    this.beep(kind === "dummy" ? "dummy" : "modifier");
+    return null;
+  }
+
+  /** Закрыть клетку-модификатор и вернуться к табло. */
+  modifierClose() {
+    const c = this.current;
+    if (!c || !c.modifier) return "Нет модификатора";
+    if (c.stage !== "modifier_done") return "Сначала разыграйте модификатор";
+    c.stage = "done";
+    c.revealed = true;
+    this.used.add(this.usedKey(c.ci, c.qi));
+    this.timer = { endsAt: null, duration: 0 };
+    return null;
+  }
+
+  /** Ведущий сам выдаёт модификатор нужному игроку (когда игроки не жмут кнопку). */
+  modifierGive(pid: string) {
+    const c = this.current;
+    if (!c || c.stage !== "modifier_buzz") return "Сейчас не клетка-модификатор";
+    return this.modifierBuzz(pid);
+  }
+
+  /** Жетон подсказки: ведущий списывает его, когда подсказал. */
+  useHint(pid: string) {
+    if (!this.hints[pid]) return "У игрока нет жетона подсказки";
+    this.hints[pid] -= 1;
+    return null;
   }
 
   // ---------- timer ----------
@@ -366,6 +659,9 @@ export class Game {
     this.round = 0;
     this.used = new Set();
     this.current = null;
+    this.hints = {};
+    this.modifiers = {};
+    for (let r = 0; r < this.pack.rounds.length; r++) this.dealModifiers(r);
     // Начинает игрок за центральным столом.
     this.picker = this.players[Math.min(1, this.players.length - 1)].id;
     this.beep("start");
@@ -394,13 +690,20 @@ export class Game {
     let stage: QuestionStage = "hidden";
     if (q.special === "cat") stage = "cat_give";
     else if (q.special === "auction") stage = "auction_bid";
+    // Клетка-модификатор: вопроса нет, сюрприз тому, кто первым нажмёт кнопку.
+    const modKind = this.modifiers[this.modKey(this.round, ci, qi)] ?? null;
+    let modifier: ModifierState | null = null;
+    if (stage === "hidden" && modKind) {
+      stage = "modifier_buzz";
+      modifier = { kind: modKind, holder: null, target: null, applied: false, text: "" };
+    }
     this.current = {
       key,
       ci,
       qi,
       value: q.value,
       stage,
-      solo: stage !== "hidden",
+      solo: stage !== "hidden" && stage !== "modifier_buzz",
       answering: null,
       excluded: [],
       buzzes: [],
@@ -410,8 +713,9 @@ export class Game {
       auctionBid: null,
       revealed: false,
       outcome: null,
+      modifier,
     };
-    this.beep(stage === "hidden" ? "select" : stage === "cat_give" ? "cat" : "auction");
+    this.beep(stage === "hidden" ? "select" : stage === "cat_give" ? "cat" : stage === "auction_bid" ? "auction" : "modifier");
     return null;
   }
 
@@ -427,9 +731,66 @@ export class Game {
   buzz(pid: string) {
     const c = this.current;
     if (!c) return "Нет вопроса";
+    if (c.stage === "modifier_buzz") return this.modifierBuzz(pid);
     if (!this.canBuzz(pid)) return "Сейчас нельзя нажать кнопку";
     if (c.buzzes.some((b) => b.pid === pid)) return "Вы уже нажимали";
     c.buzzes.push({ pid, t: Date.now() });
+    c.answering = pid;
+    c.stage = "answering";
+    this.beep("buzz", pid);
+    return null;
+  }
+
+  /** Сбросить нажатия кнопки: игроки могут нажать заново. */
+  buzzReset() {
+    const c = this.current;
+    if (!c) return "Нет вопроса";
+    if (c.stage !== "answering" && c.stage !== "open" && c.stage !== "cat_open" && c.stage !== "auction_open") {
+      return "Сейчас нечего сбрасывать";
+    }
+    c.buzzes = [];
+    c.answering = null;
+    if (!c.solo) c.stage = "open";
+    return null;
+  }
+
+  /** Выбор цели для модификатора «Забери» / «Обмен». */
+  modifierTarget(pid: string) {
+    const c = this.current;
+    if (!c || c.stage !== "modifier_choice" || !c.modifier) return "Сейчас не выбор цели";
+    const holder = c.modifier.holder;
+    if (!holder) return "Сначала разыграйте модификатор";
+    if (pid === holder || !this.player(pid)) return "Выберите другого игрока";
+    return this.applyModifier(holder, pid);
+  }
+
+  /** Пропустить/закрыть модификатор без эффекта (игроки не нажали). */
+  modifierSkip() {
+    const c = this.current;
+    if (!c || !c.modifier) return "Нет модификатора";
+    c.modifier.applied = true;
+    c.modifier.text = c.modifier.kind && !c.modifier.holder
+      ? "Модификатор сгорел — никто не нажал кнопку."
+      : c.modifier.text || "Модификатор пропущен.";
+    c.stage = "modifier_done";
+    return null;
+  }
+
+  /** Ведущий сам назначает отвечающего (кто-то мог не успеть нажать, или интерфейс подвис). */
+  assignAnswer(pid: string) {
+    const c = this.current;
+    if (!c) return "Нет вопроса";
+    if (!this.player(pid)) return "Игрок не найден";
+    if (c.stage === "modifier_buzz") return this.modifierBuzz(pid);
+    if (c.stage === "modifier_choice") return "Сначала выберите, у кого забрать / с кем поменяться";
+    if (c.stage === "modifier_done") return "Модификатор уже разыгран";
+    if (c.stage === "done") return "Вопрос уже завершён";
+    if (c.stage === "hidden") return "Сначала покажите вопрос";
+    if (c.excluded.includes(pid)) {
+      // ведущий может вернуть игрока в игру
+      c.excluded = c.excluded.filter((x) => x !== pid);
+    }
+    if (!c.buzzes.some((b) => b.pid === pid)) c.buzzes.push({ pid, t: Date.now() });
     c.answering = pid;
     c.stage = "answering";
     this.beep("buzz", pid);
@@ -494,6 +855,10 @@ export class Game {
 
   nextQuestion() {
     if (!this.current) return "Нет вопроса";
+    // Если это была клетка-модификатор — помечаем её сыгранной (иначе её можно открыть снова).
+    if (this.current.modifier && !this.used.has(this.usedKey(this.current.ci, this.current.qi))) {
+      this.used.add(this.usedKey(this.current.ci, this.current.qi));
+    }
     this.current = null;
     this.timer = { endsAt: null, duration: 0 };
     if (this.allUsed()) {
@@ -510,6 +875,8 @@ export class Game {
     if (this.current) return "Сначала завершите вопрос";
     if (this.round + 1 >= this.pack.rounds.length) return "Раундов больше нет";
     this.round += 1;
+    this.current = null;
+    this.timer = { endsAt: null, duration: 0 };
     this.picker = this.lowestPlayerId();
     this.message = "";
     this.beep("round");
@@ -533,6 +900,20 @@ export class Game {
     if (!c || c.stage !== "cat_value") return "Сейчас не выбор стоимости";
     const vals = this.roundValues();
     const v = which === "min" ? Math.min(...vals) : Math.max(...vals);
+    c.value = v;
+    c.stage = "cat_open";
+    c.answering = c.holder;
+    c.revealed = false;
+    this.beep("show");
+    return null;
+  }
+
+  /** Ведущий задаёт стоимость кота вручную (например, если получивший не может выбрать). */
+  catValueCustom(amount: number) {
+    const c = this.current;
+    if (!c || c.stage !== "cat_value") return "Сейчас не выбор стоимости";
+    const v = Math.max(0, Math.floor(Number(amount) || 0));
+    if (!v) return "Укажите стоимость больше нуля";
     c.value = v;
     c.stage = "cat_open";
     c.answering = c.holder;
@@ -707,21 +1088,32 @@ export class Game {
   startTiebreak() {
     this.phase = "tiebreak";
     const contenders = this.leaders().map((p) => p.id);
-    this.tiebreak = { index: 0, revealed: false, judgments: {}, finished: false, contenders };
+    this.tiebreak = { index: 0, stage: "hidden", judgments: {}, finished: false, contenders };
     this.message = "";
     for (const pid of contenders) this.tiebreak.judgments[pid] = null;
     this.beep("tiebreak");
     return null;
   }
 
+  /** Открывает вопрос перестрелки (без ответа!). */
   tiebreakReveal() {
     const tb = this.tiebreak;
     if (this.phase !== "tiebreak") return "Сейчас не перестрелка";
     const questions = this.pack.tiebreak ?? [];
     if (tb.index >= questions.length) return "Вопросы перестрелки закончились";
-    if (tb.revealed) return "Вопрос уже открыт";
-    tb.revealed = true;
+    if (tb.stage !== "hidden") return "Вопрос уже открыт";
+    tb.stage = "question";
     this.beep("show");
+    return null;
+  }
+
+  /** Показывает правильный ответ перестрелки (игроки уже ответили вслух). */
+  tiebreakAnswer() {
+    const tb = this.tiebreak;
+    if (this.phase !== "tiebreak") return "Сейчас не перестрелка";
+    if (tb.stage !== "question") return "Сначала откройте вопрос";
+    tb.stage = "reveal";
+    this.beep("reveal");
     return null;
   }
 
@@ -731,7 +1123,7 @@ export class Game {
     const questions = this.pack.tiebreak ?? [];
     const q = questions[tb.index];
     if (!q) return "Вопроса нет";
-    if (!tb.revealed) return "Сначала откройте вопрос";
+    if (tb.stage !== "reveal") return "Сначала покажите правильный ответ";
     if (tb.judgments[pid] === true || tb.judgments[pid] === false) return "Ответ уже оценён";
     this.addScore(pid, correct ? q.value : -q.value);
     tb.judgments[pid] = correct;
@@ -757,7 +1149,7 @@ export class Game {
       return "Вопросы перестрелки закончились, а равенство сохранилось";
     }
     tb.index += 1;
-    tb.revealed = false;
+    tb.stage = "hidden";
     tb.judgments = {};
     for (const pid of tb.contenders) tb.judgments[pid] = null;
     return null;
@@ -813,6 +1205,8 @@ export class Game {
         return this.catGive(String(action.pid ?? ""));
       case "catValue":
         return this.catValue(action.value === "max" ? "max" : "min");
+      case "catValueCustom":
+        return this.catValueCustom(Number(action.amount ?? 0));
       case "auctionBid":
         return this.auctionBid(String(action.pid ?? ""), Number(action.amount ?? 0));
       case "auctionResolve":
@@ -849,6 +1243,36 @@ export class Game {
         return this.tiebreakNext();
       case "finishTiebreak":
         return this.finishTiebreak();
+      case "assignAnswer":
+        return this.assignAnswer(String(action.pid ?? ""));
+      case "buzzReset":
+        return this.buzzReset();
+      case "setScore":
+        return this.setScore(String(action.pid ?? ""), Number(action.score ?? 0));
+      case "addPoints":
+        return this.addPoints(String(action.pid ?? ""), Number(action.delta ?? 0));
+      case "setPicker":
+        return this.setPicker(String(action.pid ?? ""));
+      case "setModifierCount":
+        return this.setModifierCount(Number(action.count ?? 0));
+      case "redealModifiers":
+        return this.redealModifiers();
+      case "modifierBuzz":
+        return this.modifierBuzz(String(action.pid ?? ""));
+      case "modifierGive":
+        return this.modifierGive(String(action.pid ?? ""));
+      case "modifierTarget":
+        return this.modifierTarget(String(action.pid ?? ""));
+      case "modifierApply":
+        return this.applyModifier(String(action.pid ?? ""), action.target ? String(action.target) : null);
+      case "modifierSkip":
+        return this.modifierSkip();
+      case "modifierClose":
+        return this.modifierClose();
+      case "useHint":
+        return this.useHint(String(action.pid ?? ""));
+      case "tiebreakAnswer":
+        return this.tiebreakAnswer();
       case "clearMessage":
         this.message = "";
         return null;

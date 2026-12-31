@@ -265,3 +265,25 @@ body.host { padding: 0; }
   .cell { min-height: 40px; font-size: .92rem; }
   .host-shell { padding: 8px; }
 }
+
+/* ---------- ручное управление счётом ---------- */
+.score-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.score-edit:last-of-type { border-bottom: none; }
+.score-edit .nm { flex: 1 1 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.score-edit .score-input { width: 96px; padding: 6px 8px; font-size: .85rem; }
+.score-edit button { padding: 6px 9px; font-size: .8rem; }
+
+/* панель модификатора / управление вопросом */
+.mod-panel { border-color: rgba(255, 211, 92, .45); }
+
+@media (max-width: 900px) {
+  .score-edit .score-input { width: 110px; padding: 9px 10px; font-size: .95rem; }
+  .score-edit button { padding: 9px 11px; font-size: .85rem; }
+}

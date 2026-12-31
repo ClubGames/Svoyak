@@ -10,6 +10,7 @@ const ROLE = "tv";
 
 let state = null;
 let lastSoundSeq = -1;
+let lastPhase = "";
 
 const els = {
   top: $("#top"),
@@ -75,9 +76,91 @@ function playSound(sound) {
     case "timer": beep(300, 0.25, "triangle"); break;
     case "timer-stop": beep(250, 0.15, "triangle"); break;
     case "tiebreak": beep(440, 0.2, "triangle"); setTimeout(() => beep(660, 0.3, "triangle"), 200); break;
+    case "modifier": beep(740, 0.12, "square"); setTimeout(() => beep(988, 0.14, "square"), 110); setTimeout(() => beep(1319, 0.22, "square"), 220); break;
+    case "dummy": beep(300, 0.18, "triangle", 0.12); break;
     case "final-question": beep(392, 0.2); setTimeout(() => beep(523, 0.35), 180); break;
     default: break;
   }
+}
+
+// ---- конфетти-пушка (победа и правильные ответы) ----
+let confettiCanvas = null;
+let confettiCtx = null;
+let confettiParts = [];
+let confettiRaf = 0;
+
+function ensureConfetti() {
+  if (confettiCanvas) return;
+  confettiCanvas = document.createElement("canvas");
+  confettiCanvas.id = "confetti";
+  confettiCanvas.style.cssText =
+    "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1200";
+  document.body.appendChild(confettiCanvas);
+  confettiCtx = confettiCanvas.getContext("2d");
+  const resize = () => {
+    confettiCanvas.width = window.innerWidth;
+    confettiCanvas.height = window.innerHeight;
+  };
+  resize();
+  window.addEventListener("resize", resize);
+}
+
+const CONFETTI_COLORS = ["#ffd35c", "#ff5c5c", "#5cd6ff", "#7dff9c", "#ff9cff", "#ffffff"];
+
+/** Пушка: залп конфетти из нижних углов. */
+function confettiBurst(count = 160) {
+  try {
+    ensureConfetti();
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    for (let i = 0; i < count; i++) {
+      const fromLeft = i % 2 === 0;
+      const angle = (fromLeft ? -60 : -120) + (Math.random() * 30 - 15);
+      const speed = 12 + Math.random() * 14;
+      confettiParts.push({
+        x: fromLeft ? 0 : w,
+        y: h + 10,
+        vx: Math.cos((angle * Math.PI) / 180) * speed,
+        vy: Math.sin((angle * Math.PI) / 180) * speed,
+        size: 6 + Math.random() * 8,
+        color: CONFETTI_COLORS[(Math.random() * CONFETTI_COLORS.length) | 0],
+        rot: Math.random() * Math.PI,
+        vr: (Math.random() - 0.5) * 0.3,
+        life: 0,
+      });
+    }
+    if (!confettiRaf) confettiRaf = requestAnimationFrame(confettiTick);
+  } catch {}
+}
+
+function confettiTick() {
+  confettiRaf = 0;
+  const ctx = confettiCtx;
+  const cv = confettiCanvas;
+  if (!ctx || !cv) return;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const alive = [];
+  for (const p of confettiParts) {
+    p.life += 1;
+    p.vy += 0.32; // гравитация
+    p.vx *= 0.992;
+    p.x += p.vx;
+    p.y += p.vy;
+    p.rot += p.vr;
+    if (p.y < cv.height + 40 && p.life < 400) {
+      alive.push(p);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = p.life > 300 ? Math.max(0, 1 - (p.life - 300) / 100) : 1;
+      ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+      ctx.restore();
+    }
+  }
+  confettiParts = alive;
+  if (alive.length) confettiRaf = requestAnimationFrame(confettiTick);
+  else ctx.clearRect(0, 0, cv.width, cv.height);
 }
 
 function render() {
@@ -99,7 +182,11 @@ function render() {
   if (state.sound && state.sound.seq !== lastSoundSeq) {
     lastSoundSeq = state.sound.seq;
     playSound(state.sound);
+    if (state.sound.kind === "win") confettiBurst(220);
+    else if (state.sound.kind === "correct") confettiBurst(60);
   }
+  if (state.phase === "results" && lastPhase !== "results") confettiBurst(260);
+  lastPhase = state.phase;
 
   const main = els.main;
   main.innerHTML = "";
@@ -157,9 +244,10 @@ function buildMain() {
   if (st.phase === "results") {
     wrap.className = "";
     const h = document.createElement("div");
-    h.className = "tv-lobby";
+    h.className = "tv-lobby tv-win";
     h.style.gap = "1vh";
-    h.innerHTML = `<h1>Победитель</h1>`;
+    const win = (st.players || []).find((p) => p.id === st.winnerId);
+    h.innerHTML = `<h1>🏆 Победитель</h1>${win ? `<div class="win-name">${esc(win.name)} — ${fmtScore(win.score)}</div>` : ""}`;
     wrap.appendChild(h);
     wrap.appendChild(renderResults(st));
     return wrap;

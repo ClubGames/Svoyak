@@ -109,6 +109,20 @@ function render() {
     if (!cur) {
       els.stateText.textContent = "Ведущий выбирает вопрос…";
       els.buzzSub.textContent = "Кнопка появится, когда вопрос откроют";
+    } else if (cur.stage === "modifier_buzz") {
+      // Клетка-модификатор: кто первый нажал — того и сюрприз.
+      if (cur.modifier && cur.modifier.pending) {
+        els.stateText.textContent = "✨ МОДИФИКАТОР! Жми кнопку первым!";
+        btn.disabled = false;
+        btn.classList.add("ready");
+        els.buzzSub.textContent = "Кто нажмёт первым — того и сюрприз";
+      } else {
+        els.stateText.textContent = cur.modifier && cur.modifier.holder === me ? "Сюрприз ваш!" : "Модификатор разыгран";
+        els.buzzSub.textContent = cur.modifier && cur.modifier.text ? cur.modifier.text : "";
+      }
+    } else if (cur.stage === "modifier_choice" || cur.stage === "modifier_done") {
+      els.stateText.textContent = cur.modifier && cur.modifier.holder === me ? "Сюрприз ваш!" : "Модификатор разыгран";
+      els.buzzSub.textContent = (cur.modifier && cur.modifier.text) || "Ведущий решает на пульте";
     } else if (cur.stage === "hidden" || cur.stage === "cat_give" || cur.stage === "cat_value" || cur.stage === "auction_bid") {
       els.stateText.textContent = "Приготовьтесь!";
       els.buzzSub.textContent = "Вопрос ещё не открыт";

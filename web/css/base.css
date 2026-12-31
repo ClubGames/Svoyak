@@ -272,3 +272,30 @@ input:focus, select:focus { border-color: var(--gold); }
   font-size: clamp(18px, 2vw, 30px);
   font-weight: 700;
 }
+
+/* ---- модификаторы ---- */
+.mod-big {
+  font-family: "Russo One", sans-serif;
+  font-size: clamp(26px, 3.4vw, 64px);
+  color: var(--gold);
+  text-align: center;
+  text-shadow: 0 0 30px rgba(255, 211, 92, .35);
+  margin: 8px 0;
+  animation: modGlow 1.2s ease-in-out infinite alternate;
+}
+@keyframes modGlow {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.35); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mod-big { animation: none; }
+}
+.hint-token {
+  font-size: .78rem;
+  color: #ffe9a8;
+  background: rgba(255, 211, 92, .12);
+  border: 1px solid rgba(255, 211, 92, .35);
+  border-radius: 999px;
+  padding: 2px 8px;
+  align-self: flex-start;
+}

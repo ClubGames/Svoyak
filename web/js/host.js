@@ -195,6 +195,32 @@ function renderLobbyMain() {
   info.textContent = state.description || "";
   right.appendChild(info);
 
+  // Модификаторы: сколько клеток-сюрпризов на раунд.
+  const modBox = document.createElement("div");
+  modBox.style.marginTop = "14px";
+  const modTitle = document.createElement("div");
+  modTitle.className = "hint";
+  modTitle.style.marginBottom = "6px";
+  modTitle.innerHTML = `✨ <b>Модификаторы</b> — клетки-сюрпризы без вопроса (сейчас: <b>${state.modifierCount ?? 0}</b> на раунд)`;
+  modBox.appendChild(modTitle);
+  const modRow = document.createElement("div");
+  modRow.className = "row wrap";
+  for (const n of [0, 1, 2, 3, 4]) {
+    modRow.appendChild(
+      btn(String(n), (state.modifierCount ?? 0) === n ? "gold small" : "ghost small", () =>
+        act({ type: "setModifierCount", count: n }),
+      ),
+    );
+  }
+  modRow.appendChild(btn("🎲 Перетасовать", "ghost small", () => act({ type: "redealModifiers" })));
+  modBox.appendChild(modRow);
+  const modList = document.createElement("div");
+  modList.className = "hint";
+  modList.style.marginTop = "8px";
+  modList.textContent = (state.modifierKinds || []).map((k) => `${k.icon} ${k.title}`).join(" · ");
+  modBox.appendChild(modList);
+  right.appendChild(modBox);
+
   const startBtn = btn("▶ Начать игру", "gold", () => act({ type: "startGame" }));
   startBtn.style.marginTop = "14px";
   startBtn.style.width = "100%";
@@ -389,8 +415,11 @@ function renderQuestionMain() {
   const head = document.createElement("div");
   head.className = "row wrap";
   head.style.marginBottom = "10px";
+  const isModStage = cur.stage === "modifier_buzz" || cur.stage === "modifier_choice" || cur.stage === "modifier_done";
   if (cur.special) {
     head.innerHTML = `<span class="special-badge">${cur.special === "cat" ? "🐈 Кот в мешке" : "⚖ Вопрос-аукцион"}</span>`;
+  } else if (isModStage) {
+    head.innerHTML = `<span class="muted">✨ Секретная клетка · ${esc(cur.category)}</span>`;
   } else {
     head.innerHTML = `<span class="muted">${esc(cur.category)} · ${fmtScore(cur.value)}</span>`;
   }
@@ -434,12 +463,23 @@ function renderQuestionMain() {
     const vals = state.values || [];
     const min = Math.min(...vals);
     const max = Math.max(...vals);
+    // Стоимость кота обычно выбирает получивший, но ведущий может задать её сам.
     const row = document.createElement("div");
     row.className = "row wrap";
     row.style.marginTop = "14px";
     row.appendChild(btn(`Минимальная — ${min}`, "gold", () => act({ type: "catValue", value: "min" })));
     row.appendChild(btn(`Максимальная — ${max}`, "gold", () => act({ type: "catValue", value: "max" })));
     wrap.appendChild(row);
+    const custom = document.createElement("div");
+    custom.className = "row wrap";
+    custom.style.marginTop = "10px";
+    const inp = document.createElement("input");
+    inp.type = "number";
+    inp.placeholder = "своя стоимость";
+    inp.style.width = "160px";
+    custom.appendChild(inp);
+    custom.appendChild(btn("Задать стоимость", "ghost small", () => act({ type: "catValueCustom", amount: Number(inp.value) })));
+    wrap.appendChild(custom);
     return wrap;
   }
 
@@ -491,6 +531,39 @@ function renderQuestionMain() {
     return wrap;
   }
 
+  // ---- Клетка-модификатор: вопроса нет ----
+  if (cur.stage === "modifier_buzz" || cur.stage === "modifier_choice" || cur.stage === "modifier_done") {
+    const big = document.createElement("div");
+    big.className = "mod-big";
+    big.textContent = "✨ МОДИФИКАТОР ✨";
+    wrap.appendChild(big);
+    const hint = document.createElement("div");
+    hint.className = "hint";
+    hint.textContent =
+      cur.stage === "modifier_buzz"
+        ? "Вопроса нет: кто первым нажмёт кнопку, тот получает сюрприз. Или назначьте игрока кнопкой ниже."
+        : cur.stage === "modifier_choice"
+          ? "Получивший модификатор выбирает цель — нажмите на игрока."
+          : cur.modifier?.text || "Модификатор разыгран.";
+    wrap.appendChild(hint);
+    if (cur.stage !== "modifier_buzz") wrap.appendChild(renderModifierPanel());
+    else {
+      const list = document.createElement("div");
+      list.className = "action-list";
+      list.style.marginTop = "12px";
+      for (const p of state.players || []) {
+        const b = btn(`${p.name} — нажал первым`, "gold", () => act({ type: "modifierBuzz", pid: p.id }));
+        b.style.width = "100%";
+        list.appendChild(b);
+      }
+      wrap.appendChild(list);
+      const skip = btn("Никто не нажал — пропустить", "ghost small", () => act({ type: "modifierSkip" }));
+      skip.style.marginTop = "10px";
+      wrap.appendChild(skip);
+    }
+    return wrap;
+  }
+
   // ---- Вопрос открыт / ждём ответа ----
   const text = document.createElement("div");
   text.className = "question-text";
@@ -528,6 +601,33 @@ function renderQuestionMain() {
     row.appendChild(btn("✘ Неверно", "red", () => act({ type: "wrong" })));
     box.appendChild(row);
     wrap.appendChild(box);
+  }
+
+  // ---- Назначить отвечающего вручную (в любом состоянии вопроса) ----
+  if (cur.stage === "open" || cur.stage === "answering" || cur.stage === "cat_open" || cur.stage === "auction_open") {
+    const assign = document.createElement("div");
+    assign.style.marginTop = "12px";
+    const lbl = document.createElement("div");
+    lbl.className = "hint";
+    lbl.textContent = "Кто отвечает — назначается вручную:";
+    assign.appendChild(lbl);
+    const row2 = document.createElement("div");
+    row2.className = "row wrap";
+    row2.style.marginTop = "6px";
+    for (const p of state.players || []) {
+      row2.appendChild(
+        btn(p.name, "ghost small", () => act({ type: "assignAnswer", pid: p.id }), {
+          title: "Этот игрок отвечает",
+        }),
+      );
+    }
+    assign.appendChild(row2);
+    if (cur.stage === "answering" || cur.stage === "open" || cur.stage === "cat_open" || cur.stage === "auction_open") {
+      const rb = btn("↺ Сбросить нажатия", "ghost small", () => act({ type: "buzzReset" }));
+      rb.style.marginTop = "8px";
+      assign.appendChild(rb);
+    }
+    wrap.appendChild(assign);
   }
 
   // ---- Ждём нажатия кнопки ----
@@ -591,7 +691,7 @@ function renderQuestionMain() {
     const row = document.createElement("div");
     row.className = "row wrap";
     row.style.marginTop = "10px";
-    row.appendChild(btn("Следующий вопрос →", "gold", () => act({ type: "nextQuestion" })));
+    row.appendChild(btn("К табло →", "gold", () => act({ type: "nextQuestion" })));
     box.appendChild(row);
     wrap.appendChild(box);
   }
@@ -624,6 +724,113 @@ function nameOf(pid) {
 function renderSidePlayers() {
   const box = document.createElement("div");
   box.appendChild(renderPlayers(state, { noPicker: true }));
+
+  // Ручное управление: счёт, право хода, жетоны подсказки.
+  const edit = panel("Счёт и право хода");
+  for (const p of state.players || []) {
+    const row = document.createElement("div");
+    row.className = "score-edit";
+    const nm = document.createElement("div");
+    nm.className = "nm";
+    nm.innerHTML = `<b>${esc(p.name)}</b> <span class="muted">· ${fmtScore(p.score)}</span>`;
+    row.appendChild(nm);
+
+    const inp = document.createElement("input");
+    inp.type = "number";
+    inp.className = "score-input";
+    inp.value = String(p.score);
+    inp.title = "Точный счёт игрока — введите число и нажмите «Счёт»";
+    const setBtn = btn("Счёт", "ghost small", () => {
+      act({ type: "setScore", pid: p.id, score: Number(inp.value) });
+      inp.blur();
+    });
+    row.appendChild(inp);
+    row.appendChild(setBtn);
+    for (const [d, cls] of [[100, "ghost small"], [-100, "ghost small"], [500, "ghost small"], [-500, "ghost small"]]) {
+      row.appendChild(btn((d > 0 ? "+" : "−") + Math.abs(d), cls, () => act({ type: "addPoints", pid: p.id, delta: d })));
+    }
+    row.appendChild(btn("🎯 ход", "ghost small", () => act({ type: "setPicker", pid: p.id })));
+    if (p.hints > 0) {
+      row.appendChild(btn(`💡 −1 (${p.hints})`, "ghost small", () => act({ type: "useHint", pid: p.id })));
+    }
+    edit.appendChild(row);
+  }
+  const hint = document.createElement("div");
+  hint.className = "hint";
+  hint.style.marginTop = "6px";
+  hint.textContent = "Счёт, право хода и жетоны подсказки можно менять в любой момент — в том числе между раундами и в финале.";
+  edit.appendChild(hint);
+  box.appendChild(edit);
+  return box;
+}
+
+// ---------- модификаторы: панель на пульте ----------
+function renderModifierPanel() {
+  const cur = state.current;
+  if (!cur || !cur.modifier) return null;
+  const m = cur.modifier;
+  const box = panel("✨ Модификатор");
+  box.classList.add("mod-panel");
+  const info = document.createElement("div");
+  info.className = "q-preview";
+  const def = (state.modifierKinds || []).find((k) => k.kind === m.kind);
+  if (cur.stage === "modifier_buzz") {
+    info.textContent = "Клетка-модификатор: кто первым нажмёт кнопку на телефоне — того и сюрприз. Можете назначить сами.";
+  } else if (cur.stage === "modifier_choice") {
+    info.textContent = `${def ? def.icon + " " + def.title : "Модификатор"}: ${m.holder ? nameOf(m.holder) : "—"} выбирает цель.`;
+  } else {
+    info.textContent = m.text || "Модификатор разыгран.";
+  }
+  box.appendChild(info);
+  if (def && (cur.stage === "modifier_choice" || cur.stage === "modifier_done")) {
+    const d = document.createElement("div");
+    d.className = "hint";
+    d.style.marginTop = "6px";
+    d.textContent = `${def.icon} ${def.title} — ${def.desc}`;
+    box.appendChild(d);
+  }
+
+  if (cur.stage === "modifier_buzz") {
+    const who = document.createElement("div");
+    who.className = "hint";
+    who.style.marginTop = "8px";
+    who.textContent = "Нажали:";
+    box.appendChild(who);
+    const list = document.createElement("div");
+    list.className = "action-list";
+    list.style.marginTop = "8px";
+    for (const p of state.players || []) {
+      const b = btn(`${p.name} — нажал первым`, "gold", () => act({ type: "modifierBuzz", pid: p.id }));
+      b.style.width = "100%";
+      list.appendChild(b);
+    }
+    box.appendChild(list);
+  }
+
+  if (cur.stage === "modifier_choice") {
+    const holder = m.holder;
+    const list = document.createElement("div");
+    list.className = "action-list";
+    list.style.marginTop = "8px";
+    for (const p of state.players || []) {
+      if (p.id === holder) continue;
+      const b = btn(`${p.name}`, "gold", () => act({ type: "modifierTarget", pid: p.id }));
+      b.style.width = "100%";
+      list.appendChild(b);
+    }
+    box.appendChild(list);
+  }
+
+  const row = document.createElement("div");
+  row.className = "row wrap";
+  row.style.marginTop = "10px";
+  if (cur.stage === "modifier_buzz" || cur.stage === "modifier_choice") {
+    row.appendChild(btn("Пропустить (никто не нажал)", "ghost small", () => act({ type: "modifierSkip" })));
+  }
+  if (cur.stage === "modifier_done") {
+    row.appendChild(btn("К табло →", "gold", () => act({ type: "nextQuestion" })));
+  }
+  if (row.children.length) box.appendChild(row);
   return box;
 }
 
@@ -647,6 +854,9 @@ function renderBoardSide() {
       st.stage === "cat_value" ? "Выбор стоимости" :
       st.stage === "auction_bid" ? "Ставки на аукционе" :
       st.stage === "answering" ? `Отвечает: ${nameOf(st.answering)}` :
+      st.stage === "modifier_buzz" ? "✨ Модификатор — ждём, кто нажмёт" :
+      st.stage === "modifier_choice" ? "✨ Модификатор — выбор цели" :
+      st.stage === "modifier_done" ? "✨ Модификатор разыгран" :
       st.stage === "done" ? "Вопрос завершён" : "Ждём ответа";
     info.innerHTML = `<div class="q-preview">${esc(status)}</div>`;
     if (st.stage === "hidden") {
@@ -657,6 +867,46 @@ function renderBoardSide() {
       info.appendChild(row);
     }
     box.appendChild(info);
+    const mp = renderModifierPanel();
+    if (mp) box.appendChild(mp);
+
+    // Ручное управление ходом вопроса: кто отвечает, сброс нажатий, вердикт.
+    const manual = panel("Управление вопросом");
+    const cur2 = state.current;
+    if (["open", "answering", "cat_open", "auction_open"].includes(cur2.stage)) {
+      const r1 = document.createElement("div");
+      r1.className = "row wrap";
+      r1.appendChild(btn("✔ Верно (+" + fmtScore(cur2.value) + ")", "green", () => act({ type: "correct" })));
+      r1.appendChild(btn("✘ Неверно (−" + fmtScore(cur2.value) + ")", "red", () => act({ type: "wrong" })));
+      manual.appendChild(r1);
+      const lbl = document.createElement("div");
+      lbl.className = "hint";
+      lbl.style.marginTop = "8px";
+      lbl.textContent = "Отвечает:";
+      manual.appendChild(lbl);
+      const r2 = document.createElement("div");
+      r2.className = "row wrap";
+      r2.style.marginTop = "6px";
+      for (const p of state.players || []) {
+        const active = cur2.answering === p.id;
+        r2.appendChild(btn(p.name, active ? "gold small" : "ghost small", () => act({ type: "assignAnswer", pid: p.id })));
+      }
+      manual.appendChild(r2);
+      const r3 = document.createElement("div");
+      r3.className = "row wrap";
+      r3.style.marginTop = "8px";
+      r3.appendChild(btn("↺ Сбросить нажатия", "ghost small", () => act({ type: "buzzReset" })));
+      r3.appendChild(btn("⏭ Никто не ответил", "ghost small", () => act({ type: "nobody" })));
+      manual.appendChild(r3);
+    } else if (cur2.stage === "done") {
+      manual.appendChild(btn("К табло →", "gold", () => act({ type: "nextQuestion" })));
+    } else {
+      const dn = document.createElement("div");
+      dn.className = "hint";
+      dn.textContent = "Кнопки появятся, когда откроется вопрос.";
+      manual.appendChild(dn);
+    }
+    box.appendChild(manual);
   }
 
   // Кнопки перехода между раундами и к финалу — всегда под рукой.
@@ -895,26 +1145,41 @@ function renderTiebreakMain() {
     return wrap;
   }
 
+  const tbStage = tb.stage || "hidden";
   const qText = document.createElement("div");
   qText.className = "question-text";
-  qText.textContent = tb.revealed ? q.text : `Вопрос ${tb.index + 1} · ${fmtScore(q.value)}`;
+  qText.textContent = tbStage !== "hidden" ? q.text : `Вопрос ${tb.index + 1} · ${fmtScore(q.value)}`;
   wrap.appendChild(qText);
 
-  if (tb.revealed && q.answer) {
-    const a = document.createElement("div");
-    a.className = "answer-box";
-    a.style.marginTop = "12px";
-    a.textContent = `Ответ: ${q.answer}`;
-    wrap.appendChild(a);
-  }
-
-  if (!tb.revealed) {
+  if (tbStage === "hidden") {
     const row = document.createElement("div");
     row.className = "row wrap";
     row.style.marginTop = "14px";
     row.appendChild(btn("Открыть вопрос", "gold", () => act({ type: "tiebreakReveal" })));
     wrap.appendChild(row);
     return wrap;
+  }
+
+  if (tbStage === "question") {
+    const row = document.createElement("div");
+    row.className = "row wrap";
+    row.style.marginTop = "14px";
+    row.appendChild(btn("Показать правильный ответ", "gold", () => act({ type: "tiebreakAnswer" })));
+    wrap.appendChild(row);
+    const note = document.createElement("div");
+    note.className = "hint";
+    note.style.marginTop = "8px";
+    note.textContent = "Игроки отвечают вслух. Оценки появятся после показа ответа.";
+    wrap.appendChild(note);
+    return wrap;
+  }
+
+  if (q.answer) {
+    const a = document.createElement("div");
+    a.className = "answer-box";
+    a.style.marginTop = "12px";
+    a.textContent = `Ответ: ${q.answer}`;
+    wrap.appendChild(a);
   }
 
   const contenders = tb.players && tb.players.length ? tb.players : state.players.map((p) => p.id);
